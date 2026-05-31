@@ -106,7 +106,7 @@ async function init() {
     const statusMap = {};
     for (const date of dates) {
       const tasks = await window.api.getTasksByDate(date);
-      const completed = tasks.filter((t) => t.completed).length;
+      const completed = tasks.filter((t) => (t.progress ?? (t.completed ? 100 : 0)) === 100).length;
       const total = tasks.length;
       if (total === 0) {
         statusMap[date] = 'dot-none';

@@ -116,8 +116,14 @@ document.addEventListener('mouseup', async (e) => {
 });
 
 // Init
+let _miniInterval = null;
 (async () => {
   await initBounds();
   await loadTasks();
-  setInterval(loadTasks, 10000);
+  _miniInterval = setInterval(loadTasks, 10000);
 })();
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+  if (_miniInterval) clearInterval(_miniInterval);
+});
