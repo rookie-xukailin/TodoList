@@ -117,3 +117,10 @@
   - 修复 mini.js setInterval 无清理
   - 修复 refreshCalendarData 仍用 completed 而非 progress
   - 全量测试：6套件95用例全部通过
+
+## 2026-06-01 — 测试补充 + 真实Bug修复
+- **提交哈希**：865bb15
+- **完成功能**：
+  - 补充17个测试：跨月跨年(4)、闰年2月(4)、progress混用(3)、非法输入(4)、大任务量(3)
+  - 测试发现并修复 real Bug: calendar.js 12月跨年不进位、store.js setProgress(NaN)写入NaN
+  - 全量测试：6套件113用例全部通过
