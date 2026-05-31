@@ -10,13 +10,15 @@ async function initBounds() {
   winBounds = await window.api.getMiniBounds();
 }
 
+function _progress(t) { return t.progress ?? (t.completed ? 100 : 0); }
+
 async function loadTasks() {
   const tasks = await window.api.getTodayTasks();
-  const completed = tasks.filter((t) => t.completed).length;
+  const completed = tasks.filter((t) => _progress(t) === 100).length;
   const total = tasks.length;
 
   if (total > 0) {
-    statsEl.textContent = `完成 ${completed} / ${total}`;
+    statsEl.textContent = '完成 ' + completed + ' / ' + total;
   } else {
     statsEl.textContent = '';
   }
@@ -25,17 +27,19 @@ async function loadTasks() {
     taskList.innerHTML = '<div class="mini-empty">今日暂无计划</div>';
   } else {
     taskList.innerHTML = tasks
-      .map(
-        (t) => {
-          const prio = t.priority || 'P2';
-          return `
-      <div class="mini-task-item ${t.completed ? 'done' : ''}">
+      .map((t) => {
+        const prio = t.priority || 'P2';
+        const pct = _progress(t);
+        const doneClass = pct === 100 ? ' done' : '';
+        const color = pct >= 100 ? '#4CAF50' : pct >= 60 ? '#8BC34A' : pct >= 30 ? '#FFC107' : pct >= 10 ? '#FF9800' : '#81D4FA';
+        return `
+      <div class="mini-task-item${doneClass}">
         <span class="mini-prio ${prio}">${prio}</span>
-        <div class="mini-task-check">${t.completed ? '✓' : ''}</div>
+        <div class="mini-task-check">${pct === 100 ? '✓' : ''}</div>
         <span class="mini-task-text">${esc(t.title)}</span>
+        <span class="mini-progress-text">${pct}%</span>
       </div>`;
-        }
-      )
+      })
       .join('');
   }
 }

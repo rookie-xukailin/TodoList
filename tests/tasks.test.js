@@ -8,9 +8,9 @@ describe('Task Logic', () => {
     }
 
     const sampleTasks = [
-      { id: '1', date: '2026-05-31', title: '任务A', completed: false },
-      { id: '2', date: '2026-05-31', title: '任务B', completed: true },
-      { id: '3', date: '2026-06-01', title: '任务C', completed: false },
+      { id: '1', date: '2026-05-31', title: '任务A', progress: 0 },
+      { id: '2', date: '2026-05-31', title: '任务B', progress: 100 },
+      { id: '3', date: '2026-06-01', title: '任务C', progress: 50 },
     ];
 
     test('filters tasks by exact date', () => {
@@ -24,20 +24,20 @@ describe('Task Logic', () => {
     });
   });
 
-  describe('Completion statistics', () => {
+  describe('Progress-based statistics', () => {
     function getStats(tasks) {
-      const completed = tasks.filter((t) => t.completed).length;
+      const completed = tasks.filter((t) => (t.progress ?? (t.completed ? 100 : 0)) === 100).length;
       const total = tasks.length;
       const rate = total > 0 ? Math.round((completed / total) * 100) : 0;
       return { completed, total, rate };
     }
 
-    test('calculates correct stats', () => {
+    test('calculates correct stats from progress', () => {
       const tasks = [
-        { id: '1', completed: true },
-        { id: '2', completed: false },
-        { id: '3', completed: true },
-        { id: '4', completed: false },
+        { id: '1', progress: 100 },
+        { id: '2', progress: 0 },
+        { id: '3', progress: 100 },
+        { id: '4', progress: 50 },
       ];
       const stats = getStats(tasks);
       expect(stats.completed).toBe(2);
@@ -52,35 +52,44 @@ describe('Task Logic', () => {
       expect(stats.rate).toBe(0);
     });
 
-    test('rate is 100 when all completed', () => {
+    test('rate is 100 when all have progress=100', () => {
       const tasks = [
-        { id: '1', completed: true },
-        { id: '2', completed: true },
+        { id: '1', progress: 100 },
+        { id: '2', progress: 100 },
       ];
       const stats = getStats(tasks);
       expect(stats.rate).toBe(100);
+    });
+
+    test('supports legacy completed field as fallback', () => {
+      const tasks = [
+        { id: '1', completed: true },
+        { id: '2', completed: false },
+      ];
+      const stats = getStats(tasks);
+      expect(stats.completed).toBe(1);
     });
   });
 
   describe('Task status classification', () => {
     function classifyDateStatus(tasks) {
       if (tasks.length === 0) return 'none';
-      const allDone = tasks.every((t) => t.completed);
+      const allDone = tasks.every((t) => (t.progress ?? 0) === 100);
       return allDone ? 'all-done' : 'partial';
     }
 
-    test('classifies all completed as all-done', () => {
+    test('classifies all done as all-done', () => {
       const tasks = [
-        { id: '1', completed: true },
-        { id: '2', completed: true },
+        { id: '1', progress: 100 },
+        { id: '2', progress: 100 },
       ];
       expect(classifyDateStatus(tasks)).toBe('all-done');
     });
 
-    test('classifies partial as partial', () => {
+    test('classifies partial/in-progress as partial', () => {
       const tasks = [
-        { id: '1', completed: true },
-        { id: '2', completed: false },
+        { id: '1', progress: 100 },
+        { id: '2', progress: 60 },
       ];
       expect(classifyDateStatus(tasks)).toBe('partial');
     });
@@ -93,7 +102,7 @@ describe('Task Logic', () => {
   describe('Empty state message', () => {
     function getEmptyMessage(category) {
       if (category === 'past') return '那天还没有计划，从今天开始制定计划吧';
-      if (category === 'future-far') return '暂时只支持指定一周内的计划';
+      if (category === 'future-far') return '暂时只支持制定一周内的计划';
       return '还没有计划，添加一个吧';
     }
 
@@ -108,7 +117,7 @@ describe('Task Logic', () => {
     });
 
     test('future beyond week shows restriction', () => {
-      expect(getEmptyMessage('future-far')).toContain('暂时只支持指定一周内的计划');
+      expect(getEmptyMessage('future-far')).toContain('暂时只支持制定一周内的计划');
     });
   });
 

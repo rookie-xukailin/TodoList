@@ -79,6 +79,17 @@ html, body {
   background: transparent;
 }
 
+.mini-progress-text {
+  font-size: 8px;
+  font-weight: 600;
+  color: #8BC34A;
+  min-width: 22px;
+  text-align: right;
+  margin-left: auto;
+}
+
+.mini-app.dimmed .mini-progress-text { opacity: 0.5; }
+
 .mini-app.enhanced .mini-task-item {
   background: rgba(255, 255, 255, 0.5);
 }
