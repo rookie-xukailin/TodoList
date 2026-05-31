@@ -73,7 +73,8 @@ class Store {
   setProgress(id, progress) {
     const task = this.data.tasks.find((t) => t.id === id);
     if (task) {
-      task.progress = Math.max(0, Math.min(100, Math.round(progress)));
+      const val = Math.round(Number(progress) || 0);
+      task.progress = Math.max(0, Math.min(100, val));
       this._save();
     }
     return task || null;

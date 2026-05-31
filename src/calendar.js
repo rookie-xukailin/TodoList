@@ -2,6 +2,9 @@
 
 // Local date helpers (avoid UTC timezone shift from toISOString)
 function toLocalDateStr(year, month, day) {
+  // Handle month overflow/underflow for cross-year calendar cells
+  if (month < 0) { year--; month += 12; }
+  if (month > 11) { year++; month -= 12; }
   const y = String(year).padStart(4, '0');
   const m = String(month + 1).padStart(2, '0');
   const d = String(day).padStart(2, '0');
