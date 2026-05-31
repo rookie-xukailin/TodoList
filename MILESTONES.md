@@ -109,3 +109,11 @@
 - **完成功能**：
   - 重新组织结构，分类展示所有功能
   - 新增进度条、自动迁移、裁剪、悬浮窗等功能说明
+
+## 2026-06-01 — 代码审计
+- **提交哈希**：4ca305e
+- **完成功能**：
+  - 修复 summary.js toggleHistoryBtn 事件监听器重复绑定
+  - 修复 mini.js setInterval 无清理
+  - 修复 refreshCalendarData 仍用 completed 而非 progress
+  - 全量测试：6套件95用例全部通过
