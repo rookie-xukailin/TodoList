@@ -30,6 +30,7 @@ describe('Store', () => {
       expect(task.title).toBe('测试任务');
       expect(task.date).toBe('2026-05-31');
       expect(task.completed).toBe(false);
+      expect(task.priority).toBe('P2');
       expect(task).toHaveProperty('createdAt');
     });
 
@@ -186,6 +187,39 @@ describe('Store', () => {
 
       const store2 = new Store();
       expect(store2.getTasksByDate('2026-05-31')).toHaveLength(1);
+    });
+  });
+
+  describe('Priority sorting', () => {
+    test('should sort tasks P0 → P1 → P2', () => {
+      store.addTask({ date: '2026-06-01', title: 'P2任务', priority: 'P2' });
+      store.addTask({ date: '2026-06-01', title: 'P0任务', priority: 'P0' });
+      store.addTask({ date: '2026-06-01', title: 'P1任务', priority: 'P1' });
+
+      const tasks = store.getTasksByDate('2026-06-01');
+      expect(tasks[0].priority).toBe('P0');
+      expect(tasks[1].priority).toBe('P1');
+      expect(tasks[2].priority).toBe('P2');
+    });
+
+    test('same priority sorted by createdAt', () => {
+      store.addTask({ date: '2026-06-01', title: '新任务', priority: 'P2' });
+      const tasks = store.getTasksByDate('2026-06-01');
+      for (let i = 0; i < tasks.length - 1; i++) {
+        if (tasks[i].priority === tasks[i + 1].priority) {
+          expect(tasks[i].createdAt <= tasks[i + 1].createdAt).toBe(true);
+        }
+      }
+    });
+
+    test('explicit P2 default same as missing priority', () => {
+      const a = store.addTask({ date: '2026-06-01', title: 'A' });
+      const b = store.addTask({ date: '2026-06-01', title: 'B', priority: 'P2' });
+      expect(a.priority).toBe('P2');
+      expect(b.priority).toBe('P2');
+      const tasks = store.getTasksByDate('2026-06-01').filter(t => t.priority === 'P2');
+      // Both P2, should be ordered by createdAt
+      expect(tasks.length).toBeGreaterThanOrEqual(2);
     });
   });
 });

@@ -26,11 +26,15 @@ async function loadTasks() {
   } else {
     taskList.innerHTML = tasks
       .map(
-        (t) => `
+        (t) => {
+          const prio = t.priority || 'P2';
+          return `
       <div class="mini-task-item ${t.completed ? 'done' : ''}">
+        <span class="mini-prio ${prio}">${prio}</span>
         <div class="mini-task-check">${t.completed ? '✓' : ''}</div>
         <span class="mini-task-text">${esc(t.title)}</span>
-      </div>`
+      </div>`;
+        }
       )
       .join('');
   }

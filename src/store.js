@@ -34,12 +34,22 @@ class Store {
   }
 
   // --- Tasks ---
+  _priorityOrder(p) { return p === 'P0' ? 0 : p === 'P1' ? 1 : 2; }
+
+  _sortTasks(tasks) {
+    return tasks.sort((a, b) => {
+      const p = this._priorityOrder(a.priority || 'P2') - this._priorityOrder(b.priority || 'P2');
+      if (p !== 0) return p;
+      return (a.createdAt || '').localeCompare(b.createdAt || '');
+    });
+  }
+
   getTasksByDate(date) {
-    return this.data.tasks.filter((t) => t.date === date);
+    return this._sortTasks(this.data.tasks.filter((t) => t.date === date));
   }
 
   getTasksInRange(startDate, endDate) {
-    return this.data.tasks.filter((t) => t.date >= startDate && t.date <= endDate);
+    return this._sortTasks(this.data.tasks.filter((t) => t.date >= startDate && t.date <= endDate));
   }
 
   getAllTaskDates() {
@@ -51,6 +61,7 @@ class Store {
       id: this._uid(),
       date: task.date,
       title: task.title,
+      priority: task.priority || 'P2',
       completed: false,
       createdAt: new Date().toISOString(),
     };

@@ -91,20 +91,46 @@ describe('Task Logic', () => {
   });
 
   describe('Empty state message', () => {
-    function getEmptyMessage(isPastDate) {
-      return isPastDate
-        ? '那天还没有计划，从今天开始制定计划吧'
-        : '今天还没有计划，添加一个吧';
+    function getEmptyMessage(category) {
+      if (category === 'past') return '那天还没有计划，从今天开始制定计划吧';
+      if (category === 'future-far') return '暂时只支持指定一周内的计划';
+      return '还没有计划，添加一个吧';
     }
 
-    test('past date shows "那天还没有计划"', () => {
-      expect(getEmptyMessage(true)).toContain('那天还没有计划');
-      expect(getEmptyMessage(true)).toContain('从今天开始制定计划吧');
+    test('past date shows correct message', () => {
+      expect(getEmptyMessage('past')).toContain('那天还没有计划');
+      expect(getEmptyMessage('past')).toContain('从今天开始制定计划吧');
     });
 
-    test('today/future shows "今天还没有计划"', () => {
-      expect(getEmptyMessage(false)).toContain('今天还没有计划');
-      expect(getEmptyMessage(false)).toContain('添加一个吧');
+    test('current week (B类) shows add hint', () => {
+      expect(getEmptyMessage('current')).toContain('还没有计划');
+      expect(getEmptyMessage('current')).toContain('添加一个吧');
+    });
+
+    test('future beyond week shows restriction', () => {
+      expect(getEmptyMessage('future-far')).toContain('暂时只支持指定一周内的计划');
+    });
+  });
+
+  describe('Date category classification', () => {
+    function getDateCategory(dateStr, weekStart, weekEnd) {
+      if (dateStr < weekStart) return 'past';
+      if (dateStr > weekEnd) return 'future-far';
+      return 'current';
+    }
+
+    const week = { start: '2026-05-25', end: '2026-05-31' };
+
+    test('2026-05-24 is past', () => {
+      expect(getDateCategory('2026-05-24', week.start, week.end)).toBe('past');
+    });
+
+    test('2026-05-27 is current', () => {
+      expect(getDateCategory('2026-05-27', week.start, week.end)).toBe('current');
+    });
+
+    test('2026-06-01 is future-far', () => {
+      expect(getDateCategory('2026-06-01', week.start, week.end)).toBe('future-far');
     });
   });
 

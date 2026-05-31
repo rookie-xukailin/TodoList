@@ -62,9 +62,17 @@ async function init() {
     return dateStr >= currentWeek.start && dateStr <= currentWeek.end;
   }
 
-  function isPast(dateStr) {
-    // Past = before current week's Monday
-    return dateStr < currentWeek.start;
+  function getDateCategory(dateStr) {
+    if (dateStr < currentWeek.start) return 'past';          // 过去日期
+    if (dateStr > currentWeek.end) return 'future-far';      // 未来超出一周
+    return 'current';                                         // B类：本周可写
+  }
+
+  function getEmptyMessage(dateStr) {
+    const cat = getDateCategory(dateStr);
+    if (cat === 'past') return '那天还没有计划，从今天开始制定计划吧';
+    if (cat === 'future-far') return '暂时只支持指定一周内的计划';
+    return '还没有计划，添加一个吧';
   }
 
   function setEditable(editable) {
@@ -78,9 +86,10 @@ async function init() {
   // Init components
   const calendar = new Calendar(calendarEl, async (dateStr) => {
     formatDateHeader(dateStr);
-    const editable = isDateInCurrentWeek(dateStr);
-    const isPast = dateStr < currentWeek.start;
-    await taskManager.load(dateStr, editable, isPast);
+    const category = getDateCategory(dateStr);
+    const editable = category === 'current';
+    const emptyMsg = getEmptyMessage(dateStr);
+    await taskManager.load(dateStr, editable, emptyMsg);
     setEditable(editable);
   });
 
@@ -110,12 +119,15 @@ async function init() {
   }
 
   // Add task
+  const prioritySelect = document.getElementById('prioritySelect');
+
   async function addTask() {
     const title = taskInput.value.trim();
     if (!title) return;
-    await window.api.addTask({ date: calendar.selectedDate, title });
+    const priority = prioritySelect.value;
+    await window.api.addTask({ date: calendar.selectedDate, title, priority });
     taskInput.value = '';
-    await taskManager.load(calendar.selectedDate);
+    await taskManager.load(calendar.selectedDate, true, getEmptyMessage(calendar.selectedDate));
     await refreshCalendarData();
   }
 

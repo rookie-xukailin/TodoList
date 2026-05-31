@@ -7,13 +7,13 @@ class TaskManager {
     this.tasks = [];
     this.currentDate = '';
     this.editable = true;
-    this.isPastDate = false;
+    this.emptyMsg = '今天还没有计划，添加一个吧';
   }
 
-  async load(date, editable, isPastDate) {
+  async load(date, editable, emptyMsg) {
     this.currentDate = date;
     this.editable = editable !== false;
-    this.isPastDate = !!isPastDate;
+    this.emptyMsg = emptyMsg || '今天还没有计划，添加一个吧';
     this.tasks = await window.api.getTasksByDate(date);
     this.render();
   }
@@ -32,24 +32,25 @@ class TaskManager {
 
     // Task list
     if (this.tasks.length === 0) {
-      const msg = this.isPastDate
-        ? '那天还没有计划，从今天开始制定计划吧'
-        : '今天还没有计划，添加一个吧';
       this.container.innerHTML = `
         <div class="empty-state">
           <div class="empty-icon">📝</div>
-          <div class="empty-text">${msg}</div>
+          <div class="empty-text">${this.emptyMsg}</div>
         </div>`;
     } else {
       const disableClass = this.editable ? '' : ' readonly';
       this.container.innerHTML = this.tasks
         .map(
-          (t) => `
+          (t) => {
+            const prio = t.priority || 'P2';
+            return `
         <div class="task-item ${t.completed ? 'completed' : ''}${disableClass}" data-id="${t.id}">
+          <span class="priority-badge ${prio}">${prio}</span>
           <div class="task-checkbox" data-action="toggle">${t.completed ? '✓' : ''}</div>
           <span class="task-title">${this._escape(t.title)}</span>
           <button class="task-delete" data-action="delete" title="删除"${!this.editable ? ' style="display:none"' : ''}>×</button>
-        </div>`
+        </div>`;
+          }
         )
         .join('');
     }
