@@ -34,6 +34,7 @@ function createWindow() {
       createMiniWindow();
     } else {
       miniWindow.show();
+      try { miniWindow.webContents.executeJavaScript('window._refreshTasks && window._refreshTasks()'); } catch {}
     }
   });
 }

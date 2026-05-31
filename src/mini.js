@@ -123,6 +123,9 @@ let _miniInterval = null;
   _miniInterval = setInterval(loadTasks, 10000);
 })();
 
+// Expose for main process to force-refresh
+window._refreshTasks = loadTasks;
+
 // Cleanup on page unload
 window.addEventListener('beforeunload', () => {
   if (_miniInterval) clearInterval(_miniInterval);
