@@ -96,6 +96,7 @@ async function init() {
   const taskManager = new TaskManager(taskListEl, statsBar, async () => {
     await refreshCalendarData();
   });
+  taskManager.bindGlobalDrag();
 
   const summaryMgr = new SummaryManager(summaryContent, historyList, toggleHistoryBtn);
 

@@ -8,6 +8,9 @@ class TaskManager {
     this.currentDate = '';
     this.editable = true;
     this.emptyMsg = '今天还没有计划，添加一个吧';
+    this._dragId = null;
+    this._dragFill = null;
+    this._dragText = null;
   }
 
   async load(date, editable, emptyMsg) {
@@ -33,7 +36,6 @@ class TaskManager {
     const completed = this.tasks.filter((t) => this._progress(t) === 100).length;
     const total = this.tasks.length;
 
-    // Stats bar
     if (total > 0) {
       this.statsBar.classList.remove('hidden-stats');
       this.statsBar.innerHTML = `已完成 <span class="count">${completed}</span> / <span class="count">${total}</span> 项`;
@@ -41,7 +43,6 @@ class TaskManager {
       this.statsBar.classList.add('hidden-stats');
     }
 
-    // Task list
     if (this.tasks.length === 0) {
       this.container.innerHTML = `
         <div class="empty-state">
@@ -56,15 +57,16 @@ class TaskManager {
           const pct = this._progress(t);
           const doneClass = pct === 100 ? ' completed' : '';
           const color = this._getProgressColor(pct);
+          const snap = Math.round(pct / 10) * 10;
           return `
         <div class="task-item${doneClass}${disableClass}" data-id="${t.id}">
           <span class="priority-badge ${prio}">${prio}</span>
           <div class="task-checkbox" data-action="toggle">${pct === 100 ? '✓' : ''}</div>
-          <div class="task-progress-area" data-action="progress" title="点击进度条设置进度">
+          <div class="task-progress-area" data-action="progress">
             <div class="task-progress-bar">
-              <div class="task-progress-fill" style="width:${pct}%;background:${color}"></div>
+              <div class="task-progress-fill" style="width:${snap}%;background:${color}"></div>
             </div>
-            <span class="task-progress-text">${pct}%</span>
+            <span class="task-progress-text" style="color:${color}">${snap}%</span>
           </div>
           <span class="task-title">${this._escape(t.title)}</span>
           <button class="task-delete" data-action="delete" title="删除"${!this.editable ? ' style="display:none"' : ''}>×</button>
@@ -74,6 +76,7 @@ class TaskManager {
     }
 
     this._bindEvents();
+    this._bindDragEvents();
   }
 
   _escape(text) {
@@ -89,7 +92,6 @@ class TaskManager {
         const id = item.dataset.id;
         const action = e.target.dataset.action || e.target.closest('[data-action]')?.dataset?.action;
 
-        // Toggle: click checkbox → 0↔100
         if (action === 'toggle') {
           await window.api.toggleTask(id);
           if (this.onDataChange) this.onDataChange();
@@ -97,20 +99,6 @@ class TaskManager {
           return;
         }
 
-        // Progress bar click: set progress based on click position
-        if (action === 'progress') {
-          const bar = e.target.closest('.task-progress-bar');
-          if (bar) {
-            const rect = bar.getBoundingClientRect();
-            const pct = Math.round(((e.clientX - rect.left) / rect.width) * 100);
-            await window.api.setProgress(id, Math.max(0, Math.min(100, pct)));
-            if (this.onDataChange) this.onDataChange();
-            await this.load(this.currentDate, this.editable, this.emptyMsg);
-          }
-          return;
-        }
-
-        // Delete
         if (action === 'delete') {
           await window.api.deleteTask(id);
           if (this.onDataChange) this.onDataChange();
@@ -118,6 +106,74 @@ class TaskManager {
           return;
         }
       });
+    });
+  }
+
+  _bindDragEvents() {
+    const self = this;
+
+    function updateVisual(bar, pct) {
+      const snap = Math.max(0, Math.min(100, Math.round(pct / 10) * 10));
+      const color = self._getProgressColor(snap);
+      const fill = bar.querySelector('.task-progress-fill');
+      const text = bar.parentElement.querySelector('.task-progress-text');
+      fill.style.width = snap + '%';
+      fill.style.background = color;
+      text.textContent = snap + '%';
+      text.style.color = color;
+    }
+
+    this.container.querySelectorAll('.task-progress-area[data-action="progress"]').forEach((area) => {
+      const bar = area.querySelector('.task-progress-bar');
+
+      bar.addEventListener('mousedown', (e) => {
+        if (!self.editable) return;
+        e.preventDefault();
+        e.stopPropagation();
+        const item = area.closest('.task-item');
+        self._dragId = item ? item.dataset.id : null;
+        self._dragFill = bar.querySelector('.task-progress-fill');
+        self._dragText = area.querySelector('.task-progress-text');
+
+        const rect = bar.getBoundingClientRect();
+        const raw = ((e.clientX - rect.left) / rect.width) * 100;
+        updateVisual(bar, raw);
+      });
+    });
+  }
+
+  // Global drag handlers (attached by renderer or here via document)
+  bindGlobalDrag() {
+    const self = this;
+    if (this._globalBound) return;
+    this._globalBound = true;
+
+    document.addEventListener('mousemove', (e) => {
+      if (!self._dragId || !self._dragFill || !self._dragText) return;
+      const bar = self._dragFill.closest('.task-progress-bar');
+      if (!bar) return;
+      const rect = bar.getBoundingClientRect();
+      let raw = ((e.clientX - rect.left) / rect.width) * 100;
+      const snap = Math.max(0, Math.min(100, Math.round(raw / 10) * 10));
+      const color = self._getProgressColor(snap);
+      self._dragFill.style.width = snap + '%';
+      self._dragFill.style.background = color;
+      self._dragText.textContent = snap + '%';
+      self._dragText.style.color = color;
+    });
+
+    document.addEventListener('mouseup', async () => {
+      if (!self._dragId) return;
+      const pctText = self._dragText ? self._dragText.textContent : '0%';
+      const pct = parseInt(pctText) || 0;
+      const id = self._dragId;
+      self._dragId = null;
+      self._dragFill = null;
+      self._dragText = null;
+
+      await window.api.setProgress(id, pct);
+      if (self.onDataChange) self.onDataChange();
+      await self.load(self.currentDate, self.editable, self.emptyMsg);
     });
   }
 }
