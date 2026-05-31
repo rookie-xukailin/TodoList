@@ -18,6 +18,10 @@ contextBridge.exposeInMainWorld('api', {
 
   // App
   checkWeeklySummary: () => ipcRenderer.invoke('app:checkWeeklySummary'),
+  showMainWindow: () => ipcRenderer.invoke('app:showMain'),
+  getMiniBounds: () => ipcRenderer.invoke('mini:getBounds'),
+  setMiniBounds: (bounds) => ipcRenderer.invoke('mini:setBounds', bounds),
+  getTodayTasks: () => ipcRenderer.invoke('mini:getTodayTasks'),
 
   // Background
   pickBackgroundImage: () => ipcRenderer.invoke('bg:pickImage'),

@@ -1,9 +1,10 @@
-const { app, BrowserWindow, ipcMain, dialog } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog, screen } = require('electron');
 const path = require('path');
 const fs = require('fs');
 const Store = require('./src/store');
 
 let mainWindow;
+let miniWindow;
 const store = new Store();
 
 function createWindow() {
@@ -24,7 +25,90 @@ function createWindow() {
 
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
   mainWindow.once('ready-to-show', () => mainWindow.show());
+
+  // Minimize → show mini window
+  mainWindow.on('minimize', (e) => {
+    e.preventDefault();
+    mainWindow.hide();
+    if (!miniWindow || miniWindow.isDestroyed()) {
+      createMiniWindow();
+    } else {
+      miniWindow.show();
+    }
+  });
 }
+
+function createMiniWindow() {
+  const { width: screenW, height: screenH } = screen.getPrimaryDisplay().workAreaSize;
+  const w = 240, h = 320;
+
+  miniWindow = new BrowserWindow({
+    width: w,
+    height: h,
+    x: screenW - w - 12,
+    y: Math.round((screenH - h) / 2),
+    frame: false,
+    transparent: true,
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    focusable: false,
+    resizable: false,
+    hasShadow: false,
+    webPreferences: {
+      preload: path.join(__dirname, 'preload.js'),
+      contextIsolation: true,
+      nodeIntegration: false,
+    },
+  });
+
+  miniWindow.loadFile(path.join(__dirname, 'src', 'mini.html'));
+  miniWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+
+  // Double-click on mini → restore main window
+  miniWindow.on('show', () => {
+    if (mainWindow) mainWindow.hide();
+  });
+}
+
+// IPC: restore main window from mini
+ipcMain.handle('app:showMain', () => {
+  if (miniWindow && !miniWindow.isDestroyed()) {
+    miniWindow.hide();
+  }
+  if (mainWindow) {
+    mainWindow.show();
+    mainWindow.focus();
+    mainWindow.restore();
+  }
+});
+
+// IPC: mini window position
+ipcMain.handle('mini:getBounds', () => {
+  if (miniWindow && !miniWindow.isDestroyed()) {
+    return miniWindow.getBounds();
+  }
+  return null;
+});
+
+ipcMain.handle('mini:setBounds', (_event, bounds) => {
+  if (miniWindow && !miniWindow.isDestroyed()) {
+    miniWindow.setBounds(bounds);
+  }
+});
+
+// IPC: get today's tasks for mini window
+function todayLocalStr() {
+  const d = new Date();
+  const y = String(d.getFullYear()).padStart(4, '0');
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+ipcMain.handle('mini:getTodayTasks', () => {
+  const tasks = store.getTasksByDate(todayLocalStr());
+  return tasks;
+});
 
 // IPC Handlers - Tasks
 ipcMain.handle('tasks:getByDate', (_event, date) => store.getTasksByDate(date));
