@@ -58,15 +58,17 @@ ipcMain.handle('bg:pickImage', async () => {
     const ext = path.extname(filePath).toLowerCase().replace('.', '');
     const mime = ext === 'jpg' ? 'jpeg' : ext;
     const dataUrl = `data:image/${mime};base64,${buf.toString('base64')}`;
-    store.setBackground(dataUrl);
     return dataUrl;
   } catch {
     return null;
   }
 });
 
+ipcMain.handle('bg:save', (_event, dataUrl) => store.setBackground(dataUrl));
 ipcMain.handle('bg:get', () => store.getBackground());
 ipcMain.handle('bg:clear', () => store.clearBackground());
+ipcMain.handle('bg:getOpacity', () => store.getOpacity());
+ipcMain.handle('bg:setOpacity', (_event, value) => store.setOpacity(value));
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());

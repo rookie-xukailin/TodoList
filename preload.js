@@ -21,6 +21,9 @@ contextBridge.exposeInMainWorld('api', {
 
   // Background
   pickBackgroundImage: () => ipcRenderer.invoke('bg:pickImage'),
+  saveBackground: (dataUrl) => ipcRenderer.invoke('bg:save', dataUrl),
   getBackground: () => ipcRenderer.invoke('bg:get'),
   clearBackground: () => ipcRenderer.invoke('bg:clear'),
+  getOpacity: () => ipcRenderer.invoke('bg:getOpacity'),
+  setOpacity: (value) => ipcRenderer.invoke('bg:setOpacity', value),
 });

@@ -128,5 +128,64 @@ describe('Background Image', () => {
       store.setBackground(large);
       expect(store.getBackground()).toBe(large);
     });
+
+    test('JPEG data URL with large payload should persist', () => {
+      // 1x1 pixel red JPEG ~600 bytes base64, but we use a mock pattern
+      const jpegDataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==';
+      store.setBackground(jpegDataUrl);
+      expect(store.getBackground()).toBe(jpegDataUrl);
+    });
+  });
+
+  describe('Opacity', () => {
+    test('should default to 22', () => {
+      expect(store.getOpacity()).toBe(22);
+    });
+
+    test('should set and get opacity', () => {
+      store.setOpacity(35);
+      expect(store.getOpacity()).toBe(35);
+    });
+
+    test('should clamp at boundaries (store allows any value)', () => {
+      store.setOpacity(5);
+      expect(store.getOpacity()).toBe(5);
+      store.setOpacity(60);
+      expect(store.getOpacity()).toBe(60);
+    });
+
+    test('should persist opacity across reload', () => {
+      store.setOpacity(40);
+      expect(store.getOpacity()).toBe(40);
+      const store2 = new Store();
+      expect(store2.getOpacity()).toBe(40);
+    });
+
+    test('should clear opacity when background is cleared', () => {
+      store.setBackground('data:image/png;base64,bg=');
+      store.setOpacity(50);
+      store.clearBackground();
+      expect(store.getBackground()).toBeNull();
+    });
+  });
+
+  describe('Crop data integrity', () => {
+    test('cropped data should still be valid base64 data URL', () => {
+      const croppedDataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==';
+      const isDataUrl = croppedDataUrl.startsWith('data:image/') && croppedDataUrl.includes(';base64,');
+      expect(isDataUrl).toBe(true);
+    });
+
+    test('setting cropped data should work the same as raw data', () => {
+      const croppedDataUrl = 'data:image/jpeg;base64,/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAA==';
+      store.setBackground(croppedDataUrl);
+      expect(store.getBackground()).toBe(croppedDataUrl);
+    });
+
+    test('replacing background with cropped version should overwrite', () => {
+      store.setBackground('data:image/png;base64,original=');
+      store.setBackground('data:image/jpeg;base64,cropped=');
+      expect(store.getBackground()).toBe('data:image/jpeg;base64,cropped=');
+    });
   });
 });

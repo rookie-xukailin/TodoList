@@ -137,24 +137,43 @@ class Store {
   clearBackground() {
     if (this.data.settings) {
       this.data.settings.backgroundImage = null;
+      this.data.settings.backgroundOpacity = null;
       this._save();
       return true;
     }
     return false;
   }
 
+  getOpacity() {
+    return this.data.settings?.backgroundOpacity ?? 22;
+  }
+
+  setOpacity(value) {
+    if (!this.data.settings) this.data.settings = {};
+    this.data.settings.backgroundOpacity = value;
+    this._save();
+    return value;
+  }
+
+  _toLocalStr(date) {
+    const y = String(date.getFullYear()).padStart(4, '0');
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
   checkAndGenerateSummary() {
     const today = new Date();
-    if (today.getDay() !== 1) return null; // Only generate on Monday
+    // Only generate on Friday after 16:00
+    if (today.getDay() !== 5 || today.getHours() < 16) return null;
 
-    const dayOfMonth = today.getDate();
+    // Current week: Monday to today (Friday)
     const weekStart = new Date(today);
-    weekStart.setDate(dayOfMonth - 7);
+    weekStart.setDate(today.getDate() - today.getDay() + 1); // This week's Monday
     const weekEnd = new Date(today);
-    weekEnd.setDate(dayOfMonth - 1);
 
-    const startStr = weekStart.toISOString().slice(0, 10);
-    const endStr = weekEnd.toISOString().slice(0, 10);
+    const startStr = this._toLocalStr(weekStart);
+    const endStr = this._toLocalStr(weekEnd);
 
     // Check if summary already exists for this week
     const existing = this.data.summaries.find(

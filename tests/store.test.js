@@ -152,10 +152,12 @@ describe('Store', () => {
   });
 
   describe('Weekly summary generation', () => {
-    test('should not generate on non-Monday', () => {
+    test('should not generate on non-Friday or before 16:00', () => {
       const result = store.checkAndGenerateSummary();
       const today = new Date();
-      if (today.getDay() !== 1) {
+      const isFriday = today.getDay() === 5;
+      const isLate = today.getHours() >= 16;
+      if (!isFriday || !isLate) {
         expect(result).toBeNull();
       }
     });

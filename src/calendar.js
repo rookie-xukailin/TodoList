@@ -1,12 +1,26 @@
 // Calendar component
+
+// Local date helpers (avoid UTC timezone shift from toISOString)
+function toLocalDateStr(year, month, day) {
+  const y = String(year).padStart(4, '0');
+  const m = String(month + 1).padStart(2, '0');
+  const d = String(day).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function todayLocalStr() {
+  const d = new Date();
+  return toLocalDateStr(d.getFullYear(), d.getMonth(), d.getDate());
+}
+
 class Calendar {
   constructor(container, onDateSelect) {
     this.container = container;
     this.onDateSelect = onDateSelect;
     this.currentMonth = new Date().getMonth();
     this.currentYear = new Date().getFullYear();
-    this.selectedDate = new Date().toISOString().slice(0, 10);
-    this.today = new Date().toISOString().slice(0, 10);
+    this.selectedDate = todayLocalStr();
+    this.today = todayLocalStr();
     this.taskDates = new Set();
     this.dateStatus = {}; // date -> 'all-done' | 'partial' | 'none'
   }
@@ -31,7 +45,8 @@ class Calendar {
 
   selectDate(dateStr) {
     this.selectedDate = dateStr;
-    const d = new Date(dateStr + 'T00:00:00');
+    const parts = dateStr.split('-');
+    const d = new Date(parseInt(parts[0]), parseInt(parts[1]) - 1, parseInt(parts[2]));
     this.currentMonth = d.getMonth();
     this.currentYear = d.getFullYear();
     this.render();
@@ -72,18 +87,15 @@ class Calendar {
       let dayNum, dateStr, isOtherMonth;
       if (i < firstDay) {
         dayNum = daysInPrev - firstDay + i + 1;
-        const d = new Date(this.currentYear, this.currentMonth - 1, dayNum);
-        dateStr = d.toISOString().slice(0, 10);
+        dateStr = toLocalDateStr(this.currentYear, this.currentMonth - 1, dayNum);
         isOtherMonth = true;
       } else if (i - firstDay >= daysInMonth) {
         dayNum = i - firstDay - daysInMonth + 1;
-        const d = new Date(this.currentYear, this.currentMonth + 1, dayNum);
-        dateStr = d.toISOString().slice(0, 10);
+        dateStr = toLocalDateStr(this.currentYear, this.currentMonth + 1, dayNum);
         isOtherMonth = true;
       } else {
         dayNum = i - firstDay + 1;
-        const d = new Date(this.currentYear, this.currentMonth, dayNum);
-        dateStr = d.toISOString().slice(0, 10);
+        dateStr = toLocalDateStr(this.currentYear, this.currentMonth, dayNum);
         isOtherMonth = false;
       }
 

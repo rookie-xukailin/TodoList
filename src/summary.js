@@ -51,7 +51,7 @@ class SummaryManager {
       }
     } else {
       this.contentContainer.innerHTML =
-        '<div class="no-summary">暂无本周总结<br><small>每周一自动生成上周总结</small></div>';
+        '<div class="no-summary">暂无工作总结<br><small>每周五 16:00 自动生成本周总结</small></div>';
     }
 
     // History list

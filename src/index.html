@@ -11,6 +11,34 @@
   <!-- 背景图层 -->
   <div id="bg-layer"></div>
 
+  <!-- 裁剪模态框 -->
+  <div id="cropModal" class="crop-modal hidden">
+    <div class="crop-overlay"></div>
+    <div class="crop-dialog">
+      <div class="crop-header">
+        <span>裁剪背景图片</span>
+        <button id="cropCancelBtn" class="crop-close-btn">✕</button>
+      </div>
+      <div class="crop-canvas-wrap" id="cropCanvasWrap">
+        <canvas id="cropCanvas"></canvas>
+        <div id="cropBox" class="crop-box">
+          <div class="crop-handle nw" data-dir="nw"></div>
+          <div class="crop-handle n" data-dir="n"></div>
+          <div class="crop-handle ne" data-dir="ne"></div>
+          <div class="crop-handle w" data-dir="w"></div>
+          <div class="crop-handle e" data-dir="e"></div>
+          <div class="crop-handle sw" data-dir="sw"></div>
+          <div class="crop-handle s" data-dir="s"></div>
+          <div class="crop-handle se" data-dir="se"></div>
+        </div>
+      </div>
+      <div class="crop-footer">
+        <button id="cropCancelBtn2" class="crop-btn cancel">取消</button>
+        <button id="cropConfirmBtn" class="crop-btn confirm">确认裁剪</button>
+      </div>
+    </div>
+  </div>
+
   <!-- 左侧：日历面板 -->
   <aside id="sidebar">
     <div class="sidebar-header">
@@ -19,6 +47,13 @@
       <div class="bg-actions">
         <button id="pickBgBtn" class="bg-btn" title="更换背景图片">🖼️</button>
         <button id="resetBgBtn" class="bg-btn bg-btn-reset" title="重置背景">↺</button>
+      </div>
+      <div class="opacity-slider-wrap" id="opacitySliderWrap" style="display:none">
+        <label class="opacity-label">透明度</label>
+        <div class="opacity-row">
+          <input type="range" id="opacitySlider" class="opacity-slider" min="5" max="60" value="22" />
+          <span id="opacityValue" class="opacity-value">22%</span>
+        </div>
       </div>
     </div>
     <div id="calendar" class="calendar"></div>
@@ -49,7 +84,7 @@
   <!-- 右侧：每周总结 -->
   <aside id="summary-panel">
     <div class="summary-header">
-      <h2 class="summary-title">本周总结</h2>
+      <h2 class="summary-title">周工作总结</h2>
     </div>
     <div id="summaryContent" class="summary-content"></div>
     <div class="summary-footer">
