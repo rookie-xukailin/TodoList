@@ -315,6 +315,9 @@ async function init() {
   const savedBg = await window.api.getBackground();
   if (savedBg) applyBackground(savedBg);
 
+  // Migrate yesterday's unfinished tasks
+  await window.api.migrateTasks();
+
   // Init data
   formatDateHeader(today);
   await refreshCalendarData();

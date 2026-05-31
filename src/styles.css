@@ -385,6 +385,48 @@ body.has-bg .bg-btn {
   color: white;
 }
 
+/* === Task Progress === */
+.task-progress-area {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 0 110px;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.task-progress-bar {
+  flex: 1;
+  height: 6px;
+  background: #E8E8E8;
+  border-radius: 3px;
+  overflow: hidden;
+  min-width: 50px;
+  transition: box-shadow 0.15s;
+}
+
+.task-progress-area:hover .task-progress-bar {
+  box-shadow: 0 0 0 2px rgba(126, 203, 118, 0.3);
+}
+
+.task-progress-fill {
+  height: 100%;
+  border-radius: 3px;
+  transition: width 0.3s ease, background 0.3s ease;
+}
+
+.task-progress-text {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--text-secondary);
+  min-width: 30px;
+  text-align: right;
+}
+
+.task-item.completed .task-progress-text {
+  color: var(--completed);
+}
+
 .task-title {
   flex: 1;
   font-size: 15px;

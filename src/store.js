@@ -62,7 +62,7 @@ class Store {
       date: task.date,
       title: task.title,
       priority: task.priority || 'P2',
-      completed: false,
+      progress: task.progress ?? 0,
       createdAt: new Date().toISOString(),
     };
     this.data.tasks.push(newTask);
@@ -70,13 +70,54 @@ class Store {
     return newTask;
   }
 
-  toggleTask(id) {
+  setProgress(id, progress) {
     const task = this.data.tasks.find((t) => t.id === id);
     if (task) {
-      task.completed = !task.completed;
+      task.progress = Math.max(0, Math.min(100, Math.round(progress)));
       this._save();
     }
     return task || null;
+  }
+
+  toggleTask(id) {
+    const task = this.data.tasks.find((t) => t.id === id);
+    if (task) {
+      task.progress = (task.progress === 100) ? 0 : 100;
+      this._save();
+    }
+    return task || null;
+  }
+
+  // Migrate unfinished tasks from yesterday to today (call after 8:00)
+  migrateUnfinishedTasks() {
+    const now = new Date();
+    if (now.getHours() < 8) return 0; // Only after 8:00
+
+    const yesterday = new Date(now);
+    yesterday.setDate(yesterday.getDate() - 1);
+    const yesterdayStr = this._toLocalStr(yesterday);
+    const todayStr = this._toLocalStr(now);
+
+    const yestTasks = this.data.tasks.filter((t) => t.date === yesterdayStr && (t.progress ?? 0) < 100);
+    const todayTitles = this.data.tasks.filter((t) => t.date === todayStr).map(t => t.title);
+
+    let count = 0;
+    yestTasks.forEach(t => {
+      // Only migrate if not already there today (title match)
+      if (!todayTitles.includes(t.title)) {
+        this.data.tasks.push({
+          id: this._uid(),
+          date: todayStr,
+          title: t.title,
+          priority: t.priority || 'P2',
+          progress: t.progress ?? 0,
+          createdAt: new Date().toISOString(),
+        });
+        count++;
+      }
+    });
+    if (count > 0) this._save();
+    return count;
   }
 
   deleteTask(id) {
@@ -193,12 +234,12 @@ class Store {
     if (existing) return null;
 
     const tasks = this.getTasksInRange(startStr, endStr);
-    const completed = tasks.filter((t) => t.completed).length;
+    const completed = tasks.filter((t) => (t.progress ?? 0) === 100).length;
     const total = tasks.length;
     const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
-    const completedTasks = tasks.filter((t) => t.completed).map((t) => t.title);
-    const pendingTasks = tasks.filter((t) => !t.completed).map((t) => t.title);
+    const completedTasks = tasks.filter((t) => (t.progress ?? 0) === 100).map((t) => t.title);
+    const pendingTasks = tasks.filter((t) => (t.progress ?? 0) < 100).map((t) => t.title);
 
     const content = {
       completedCount: completed,

@@ -18,8 +18,19 @@ class TaskManager {
     this.render();
   }
 
+  _progress(t) {
+    return t.progress ?? (t.completed ? 100 : 0);
+  }
+
+  _getProgressColor(pct) {
+    if (pct >= 100) return '#4CAF50';
+    if (pct >= 60) return '#8BC34A';
+    if (pct >= 30) return '#FFC107';
+    return '#E0E0E0';
+  }
+
   render() {
-    const completed = this.tasks.filter((t) => t.completed).length;
+    const completed = this.tasks.filter((t) => this._progress(t) === 100).length;
     const total = this.tasks.length;
 
     // Stats bar
@@ -40,18 +51,25 @@ class TaskManager {
     } else {
       const disableClass = this.editable ? '' : ' readonly';
       this.container.innerHTML = this.tasks
-        .map(
-          (t) => {
-            const prio = t.priority || 'P2';
-            return `
-        <div class="task-item ${t.completed ? 'completed' : ''}${disableClass}" data-id="${t.id}">
+        .map((t) => {
+          const prio = t.priority || 'P2';
+          const pct = this._progress(t);
+          const doneClass = pct === 100 ? ' completed' : '';
+          const color = this._getProgressColor(pct);
+          return `
+        <div class="task-item${doneClass}${disableClass}" data-id="${t.id}">
           <span class="priority-badge ${prio}">${prio}</span>
-          <div class="task-checkbox" data-action="toggle">${t.completed ? '✓' : ''}</div>
+          <div class="task-checkbox" data-action="toggle">${pct === 100 ? '✓' : ''}</div>
+          <div class="task-progress-area" data-action="progress" title="点击进度条设置进度">
+            <div class="task-progress-bar">
+              <div class="task-progress-fill" style="width:${pct}%;background:${color}"></div>
+            </div>
+            <span class="task-progress-text">${pct}%</span>
+          </div>
           <span class="task-title">${this._escape(t.title)}</span>
           <button class="task-delete" data-action="delete" title="删除"${!this.editable ? ' style="display:none"' : ''}>×</button>
         </div>`;
-          }
-        )
+        })
         .join('');
     }
 
@@ -65,24 +83,39 @@ class TaskManager {
   }
 
   _bindEvents() {
-    this.container.querySelectorAll('.task-item').forEach((item) => {
-      if (item.classList.contains('readonly')) return; // No interaction on past dates
-
+    this.container.querySelectorAll('.task-item:not(.readonly)').forEach((item) => {
       item.addEventListener('click', async (e) => {
         if (!this.editable) return;
         const id = item.dataset.id;
-        const action = e.target.dataset.action;
+        const action = e.target.dataset.action || e.target.closest('[data-action]')?.dataset?.action;
 
-        if (action === 'toggle' || (!action && e.target === item.querySelector('.task-title'))) {
+        // Toggle: click checkbox → 0↔100
+        if (action === 'toggle') {
           await window.api.toggleTask(id);
-          await this.load(this.currentDate, this.editable, this.isPastDate);
           if (this.onDataChange) this.onDataChange();
+          await this.load(this.currentDate, this.editable, this.emptyMsg);
+          return;
         }
 
+        // Progress bar click: set progress based on click position
+        if (action === 'progress') {
+          const bar = e.target.closest('.task-progress-bar');
+          if (bar) {
+            const rect = bar.getBoundingClientRect();
+            const pct = Math.round(((e.clientX - rect.left) / rect.width) * 100);
+            await window.api.setProgress(id, Math.max(0, Math.min(100, pct)));
+            if (this.onDataChange) this.onDataChange();
+            await this.load(this.currentDate, this.editable, this.emptyMsg);
+          }
+          return;
+        }
+
+        // Delete
         if (action === 'delete') {
           await window.api.deleteTask(id);
-          await this.load(this.currentDate, this.editable, this.isPastDate);
           if (this.onDataChange) this.onDataChange();
+          await this.load(this.currentDate, this.editable, this.emptyMsg);
+          return;
         }
       });
     });

@@ -24,12 +24,12 @@ describe('Store', () => {
   });
 
   describe('Tasks CRUD', () => {
-    test('should add a task', () => {
+    test('should add a task with progress=0', () => {
       const task = store.addTask({ date: '2026-05-31', title: '测试任务' });
       expect(task).toHaveProperty('id');
       expect(task.title).toBe('测试任务');
       expect(task.date).toBe('2026-05-31');
-      expect(task.completed).toBe(false);
+      expect(task.progress).toBe(0);
       expect(task.priority).toBe('P2');
       expect(task).toHaveProperty('createdAt');
     });
@@ -43,20 +43,34 @@ describe('Store', () => {
       expect(tasks).toHaveLength(2);
     });
 
-    test('should toggle task completion', () => {
+    test('should toggle task progress 0↔100', () => {
       const task = store.addTask({ date: '2026-05-31', title: '测试' });
-      expect(task.completed).toBe(false);
+      expect(task.progress).toBe(0);
 
       const toggled = store.toggleTask(task.id);
-      expect(toggled.completed).toBe(true);
+      expect(toggled.progress).toBe(100);
 
       const toggledAgain = store.toggleTask(task.id);
-      expect(toggledAgain.completed).toBe(false);
+      expect(toggledAgain.progress).toBe(0);
     });
 
     test('toggleTask returns null for non-existent id', () => {
       const result = store.toggleTask('nonexistent');
       expect(result).toBeNull();
+    });
+
+    test('should set progress to specific value', () => {
+      const task = store.addTask({ date: '2026-05-31', title: '进度测试' });
+      store.setProgress(task.id, 60);
+      expect(store.getTasksByDate('2026-05-31')[0].progress).toBe(60);
+    });
+
+    test('setProgress clamps to 0-100 range', () => {
+      const task = store.addTask({ date: '2026-05-31', title: '边界测试' });
+      store.setProgress(task.id, 150);
+      expect(store.getTasksByDate('2026-05-31')[0].progress).toBe(100);
+      store.setProgress(task.id, -10);
+      expect(store.getTasksByDate('2026-05-31')[0].progress).toBe(0);
     });
 
     test('should delete a task', () => {
@@ -218,8 +232,65 @@ describe('Store', () => {
       expect(a.priority).toBe('P2');
       expect(b.priority).toBe('P2');
       const tasks = store.getTasksByDate('2026-06-01').filter(t => t.priority === 'P2');
-      // Both P2, should be ordered by createdAt
       expect(tasks.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  describe('Migrate unfinished tasks', () => {
+    function makeYesterday() {
+      const d = new Date();
+      d.setDate(d.getDate() - 1);
+      return d.toISOString().slice(0, 10);
+    }
+    function makeToday() {
+      const d = new Date();
+      return d.toISOString().slice(0, 10);
+    }
+
+    test('should migrate unfinished tasks from yesterday', () => {
+      const yesterday = makeYesterday();
+      const today = makeToday();
+      store.addTask({ date: yesterday, title: '未完成任务', progress: 50 });
+      store.addTask({ date: yesterday, title: '已完成任务', progress: 100 });
+
+      const count = store.migrateUnfinishedTasks();
+      // Only migrates if current hour >= 8
+      if (new Date().getHours() >= 8) {
+        expect(count).toBe(1);
+        const todayTasks = store.getTasksByDate(today);
+        expect(todayTasks.some(t => t.title === '未完成任务')).toBe(true);
+        expect(todayTasks.some(t => t.title === '已完成任务')).toBe(false);
+      } else {
+        expect(count).toBe(0);
+      }
+    });
+
+    test('should not duplicate already-migrated tasks', () => {
+      const yesterday = makeYesterday();
+      const today = makeToday();
+      store.addTask({ date: yesterday, title: '唯一任务', progress: 30 });
+      store.addTask({ date: today, title: '唯一任务', progress: 50 });
+
+      const count = store.migrateUnfinishedTasks();
+      // Won't migrate since title already exists today
+      if (new Date().getHours() >= 8) {
+        expect(count).toBe(0);
+      }
+    });
+
+    test('migrate preserves priority and progress', () => {
+      const yesterday = makeYesterday();
+      const today = makeToday();
+      store.addTask({ date: yesterday, title: '高优先未完成', priority: 'P0', progress: 75 });
+
+      if (new Date().getHours() >= 8) {
+        store.migrateUnfinishedTasks();
+        const todayTasks = store.getTasksByDate(today);
+        const migrated = todayTasks.find(t => t.title === '高优先未完成');
+        expect(migrated).toBeTruthy();
+        expect(migrated.priority).toBe('P0');
+        expect(migrated.progress).toBe(75);
+      }
     });
   });
 });

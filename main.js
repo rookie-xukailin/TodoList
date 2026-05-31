@@ -115,8 +115,10 @@ ipcMain.handle('tasks:getByDate', (_event, date) => store.getTasksByDate(date));
 ipcMain.handle('tasks:getRange', (_event, startDate, endDate) => store.getTasksInRange(startDate, endDate));
 ipcMain.handle('tasks:add', (_event, task) => store.addTask(task));
 ipcMain.handle('tasks:toggle', (_event, id) => store.toggleTask(id));
+ipcMain.handle('tasks:setProgress', (_event, id, progress) => store.setProgress(id, progress));
 ipcMain.handle('tasks:delete', (_event, id) => store.deleteTask(id));
 ipcMain.handle('tasks:getAllDates', () => store.getAllTaskDates());
+ipcMain.handle('tasks:migrate', () => store.migrateUnfinishedTasks());
 
 // IPC Handlers - Summaries
 ipcMain.handle('summaries:getAll', () => store.getSummaries());
