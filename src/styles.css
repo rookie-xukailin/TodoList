@@ -47,26 +47,58 @@ body {
   pointer-events: none;
 }
 
-/* 当有背景图时，面板使用半透明以便透视 */
+/* 当有背景图时，面板透明化，让图片完全透出 */
 body.has-bg #sidebar,
 body.has-bg #summary-panel {
-  background: rgba(237, 244, 237, 0.85);
+  background: transparent;
 }
 
 body.has-bg #main {
-  background: rgba(245, 249, 245, 0.75);
+  background: transparent;
 }
 
+/* 卡片、日历数字等保持自身背景确保可读 */
 body.has-bg .task-item {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.92);
 }
 
 body.has-bg .summary-card {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.92);
 }
 
 body.has-bg .task-input {
-  background: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.92);
+}
+
+body.has-bg .calendar-cell:hover {
+  background: rgba(126, 203, 118, 0.35);
+}
+
+body.has-bg .calendar-cell.selected {
+  background: var(--accent);
+}
+
+body.has-bg .sidebar-header h1,
+body.has-bg .sidebar-header p,
+body.has-bg .calendar-month,
+body.has-bg .calendar-weekdays span,
+body.has-bg .opacity-label {
+  text-shadow: 0 0 6px rgba(255,255,255,0.8);
+}
+
+body.has-bg .summary-title,
+body.has-bg .date-text,
+body.has-bg .weekday-text {
+  text-shadow: 0 0 6px rgba(255,255,255,0.8);
+}
+
+body.has-bg .calendar-cell {
+  text-shadow: 0 0 4px rgba(255,255,255,0.7);
+}
+
+body.has-bg .opacity-slider-wrap,
+body.has-bg .bg-btn {
+  backdrop-filter: blur(4px);
 }
 
 /* === Background Settings Buttons === */

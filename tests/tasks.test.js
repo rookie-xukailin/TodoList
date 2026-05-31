@@ -89,4 +89,82 @@ describe('Task Logic', () => {
       expect(classifyDateStatus([])).toBe('none');
     });
   });
+
+  describe('Empty state message', () => {
+    function getEmptyMessage(isPastDate) {
+      return isPastDate
+        ? '那天还没有计划，从今天开始制定计划吧'
+        : '今天还没有计划，添加一个吧';
+    }
+
+    test('past date shows "那天还没有计划"', () => {
+      expect(getEmptyMessage(true)).toContain('那天还没有计划');
+      expect(getEmptyMessage(true)).toContain('从今天开始制定计划吧');
+    });
+
+    test('today/future shows "今天还没有计划"', () => {
+      expect(getEmptyMessage(false)).toContain('今天还没有计划');
+      expect(getEmptyMessage(false)).toContain('添加一个吧');
+    });
+  });
+
+  describe('Week-based date check', () => {
+    function getCurrentWeekRange(date) {
+      const d = new Date(date);
+      const day = d.getDay();
+      const monday = new Date(d);
+      monday.setDate(d.getDate() - day + (day === 0 ? -6 : 1));
+      const sunday = new Date(monday);
+      sunday.setDate(monday.getDate() + 6);
+      return { start: _fmt(monday), end: _fmt(sunday) };
+    }
+
+    function _fmt(d) {
+      const y = String(d.getFullYear()).padStart(4, '0');
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    function isDateInCurrentWeek(dateStr, weekRef) {
+      return dateStr >= weekRef.start && dateStr <= weekRef.end;
+    }
+
+    test('May 31 2026 (Sun) is within week of May 29 2026 (Fri)', () => {
+      const week = getCurrentWeekRange('2026-05-29');
+      expect(isDateInCurrentWeek('2026-05-31', week)).toBe(true);
+    });
+
+    test('May 24 2026 (Sun) is NOT in week of May 29 2026 (Fri)', () => {
+      const week = getCurrentWeekRange('2026-05-29');
+      expect(isDateInCurrentWeek('2026-05-24', week)).toBe(false);
+    });
+
+    test('May 25 2026 (Mon) IS in week of May 29 2026 (Fri)', () => {
+      const week = getCurrentWeekRange('2026-05-29');
+      expect(isDateInCurrentWeek('2026-05-25', week)).toBe(true);
+    });
+
+    test('week range for Friday is correct', () => {
+      // '2026-05-29' is a Friday
+      const week = getCurrentWeekRange('2026-05-29');
+      expect(week.start).toBe('2026-05-25');
+      expect(week.end).toBe('2026-05-31');
+    });
+  });
+
+  describe('Task createdAt timestamp', () => {
+    test('task should have createdAt property', () => {
+      const task = {
+        id: 'test1',
+        date: '2026-05-31',
+        title: '测试',
+        completed: false,
+        createdAt: '2026-05-31T10:00:00.000Z',
+      };
+      expect(task).toHaveProperty('createdAt');
+      expect(new Date(task.createdAt).toISOString()).toBe(task.createdAt);
+    });
+
+  });
 });

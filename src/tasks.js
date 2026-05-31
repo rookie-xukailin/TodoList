@@ -5,11 +5,15 @@ class TaskManager {
     this.statsBar = statsBar;
     this.onDataChange = onDataChange;
     this.tasks = [];
-    this.currentDate = new Date().toISOString().slice(0, 10);
+    this.currentDate = '';
+    this.editable = true;
+    this.isPastDate = false;
   }
 
-  async load(date) {
+  async load(date, editable, isPastDate) {
     this.currentDate = date;
+    this.editable = editable !== false;
+    this.isPastDate = !!isPastDate;
     this.tasks = await window.api.getTasksByDate(date);
     this.render();
   }
@@ -28,19 +32,23 @@ class TaskManager {
 
     // Task list
     if (this.tasks.length === 0) {
+      const msg = this.isPastDate
+        ? '那天还没有计划，从今天开始制定计划吧'
+        : '今天还没有计划，添加一个吧';
       this.container.innerHTML = `
         <div class="empty-state">
           <div class="empty-icon">📝</div>
-          <div class="empty-text">今天还没有计划，添加一个吧</div>
+          <div class="empty-text">${msg}</div>
         </div>`;
     } else {
+      const disableClass = this.editable ? '' : ' readonly';
       this.container.innerHTML = this.tasks
         .map(
           (t) => `
-        <div class="task-item ${t.completed ? 'completed' : ''}" data-id="${t.id}">
+        <div class="task-item ${t.completed ? 'completed' : ''}${disableClass}" data-id="${t.id}">
           <div class="task-checkbox" data-action="toggle">${t.completed ? '✓' : ''}</div>
           <span class="task-title">${this._escape(t.title)}</span>
-          <button class="task-delete" data-action="delete" title="删除">×</button>
+          <button class="task-delete" data-action="delete" title="删除"${!this.editable ? ' style="display:none"' : ''}>×</button>
         </div>`
         )
         .join('');
@@ -57,19 +65,22 @@ class TaskManager {
 
   _bindEvents() {
     this.container.querySelectorAll('.task-item').forEach((item) => {
+      if (item.classList.contains('readonly')) return; // No interaction on past dates
+
       item.addEventListener('click', async (e) => {
+        if (!this.editable) return;
         const id = item.dataset.id;
         const action = e.target.dataset.action;
 
         if (action === 'toggle' || (!action && e.target === item.querySelector('.task-title'))) {
           await window.api.toggleTask(id);
-          await this.load(this.currentDate);
+          await this.load(this.currentDate, this.editable, this.isPastDate);
           if (this.onDataChange) this.onDataChange();
         }
 
         if (action === 'delete') {
           await window.api.deleteTask(id);
-          await this.load(this.currentDate);
+          await this.load(this.currentDate, this.editable, this.isPastDate);
           if (this.onDataChange) this.onDataChange();
         }
       });

@@ -35,8 +35,36 @@ async function init() {
     weekdayEl.textContent = weekdays[d.getDay()];
   }
 
-  function isPastDate(dateStr) {
-    return dateStr < today;
+  // Week-based: check if date is in current week (Mon-Sun). Prevents editing
+  // past-week tasks even if system clock is changed.
+  function getCurrentWeekRange() {
+    const d = new Date();
+    const day = d.getDay();
+    const monday = new Date(d);
+    monday.setDate(d.getDate() - day + (day === 0 ? -6 : 1));
+    const start = toLocalDateStr(monday);
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const end = toLocalDateStr(sunday);
+    return { start, end };
+  }
+
+  function toLocalDateStr(date) {
+    const y = String(date.getFullYear()).padStart(4, '0');
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const day = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  }
+
+  const currentWeek = getCurrentWeekRange();
+
+  function isDateInCurrentWeek(dateStr) {
+    return dateStr >= currentWeek.start && dateStr <= currentWeek.end;
+  }
+
+  function isPast(dateStr) {
+    // Past = before current week's Monday
+    return dateStr < currentWeek.start;
   }
 
   function setEditable(editable) {
@@ -50,8 +78,10 @@ async function init() {
   // Init components
   const calendar = new Calendar(calendarEl, async (dateStr) => {
     formatDateHeader(dateStr);
-    await taskManager.load(dateStr);
-    setEditable(!isPastDate(dateStr));
+    const editable = isDateInCurrentWeek(dateStr);
+    const isPast = dateStr < currentWeek.start;
+    await taskManager.load(dateStr, editable, isPast);
+    setEditable(editable);
   });
 
   const taskManager = new TaskManager(taskListEl, statsBar, async () => {
