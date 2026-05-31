@@ -37,7 +37,7 @@ async function loadTasks() {
         <span class="mini-prio ${prio}">${prio}</span>
         <div class="mini-task-check">${pct === 100 ? '✓' : ''}</div>
         <span class="mini-task-text">${esc(t.title)}</span>
-        <span class="mini-progress-text">${pct}%</span>
+        <span class="mini-progress-text" style="color:${color}">${pct}%</span>
       </div>`;
       })
       .join('');
