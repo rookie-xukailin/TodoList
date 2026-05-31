@@ -795,14 +795,20 @@ body.has-bg .bg-btn {
 
 .crop-canvas-wrap {
   position: relative;
-  overflow: hidden;
+  overflow: auto;
   background: #e8e8e8;
   cursor: move;
   display: flex;
-  align-items: flex-start;
-  justify-content: flex-start;
+  align-items: center;
+  justify-content: center;
   max-height: 60vh;
   min-height: 200px;
+}
+
+.crop-image-inner {
+  position: relative;
+  display: inline-block;
+  line-height: 0;
 }
 
 .crop-canvas-wrap canvas {

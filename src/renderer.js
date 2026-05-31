@@ -232,7 +232,7 @@ async function init() {
   }
 
   function getPos(e) {
-    const rect = cropCanvasWrap.getBoundingClientRect();
+    const rect = cropCanvas.getBoundingClientRect();
     return { x: e.clientX - rect.left, y: e.clientY - rect.top };
   }
 

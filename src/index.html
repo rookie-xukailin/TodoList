@@ -20,16 +20,18 @@
         <button id="cropCancelBtn" class="crop-close-btn">✕</button>
       </div>
       <div class="crop-canvas-wrap" id="cropCanvasWrap">
-        <canvas id="cropCanvas"></canvas>
-        <div id="cropBox" class="crop-box">
-          <div class="crop-handle nw" data-dir="nw"></div>
-          <div class="crop-handle n" data-dir="n"></div>
-          <div class="crop-handle ne" data-dir="ne"></div>
-          <div class="crop-handle w" data-dir="w"></div>
-          <div class="crop-handle e" data-dir="e"></div>
-          <div class="crop-handle sw" data-dir="sw"></div>
-          <div class="crop-handle s" data-dir="s"></div>
-          <div class="crop-handle se" data-dir="se"></div>
+        <div class="crop-image-inner">
+          <canvas id="cropCanvas"></canvas>
+          <div id="cropBox" class="crop-box">
+            <div class="crop-handle nw" data-dir="nw"></div>
+            <div class="crop-handle n" data-dir="n"></div>
+            <div class="crop-handle ne" data-dir="ne"></div>
+            <div class="crop-handle w" data-dir="w"></div>
+            <div class="crop-handle e" data-dir="e"></div>
+            <div class="crop-handle sw" data-dir="sw"></div>
+            <div class="crop-handle s" data-dir="s"></div>
+            <div class="crop-handle se" data-dir="se"></div>
+          </div>
         </div>
       </div>
       <div class="crop-footer">
