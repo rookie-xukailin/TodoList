@@ -29,7 +29,8 @@ class TaskManager {
     if (pct >= 100) return '#4CAF50';
     if (pct >= 60) return '#8BC34A';
     if (pct >= 30) return '#FFC107';
-    return '#E0E0E0';
+    if (pct >= 10) return '#FF9800';
+    return '#81D4FA';
   }
 
   render() {

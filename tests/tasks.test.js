@@ -102,7 +102,7 @@ describe('Task Logic', () => {
   describe('Empty state message', () => {
     function getEmptyMessage(category) {
       if (category === 'past') return '那天还没有计划，从今天开始制定计划吧';
-      if (category === 'future-far') return '暂时只支持指定一周内的计划';
+      if (category === 'future-far') return '暂时只支持制定一周内的计划';
       return '还没有计划，添加一个吧';
     }
 
@@ -117,7 +117,7 @@ describe('Task Logic', () => {
     });
 
     test('future beyond week shows restriction', () => {
-      expect(getEmptyMessage('future-far')).toContain('暂时只支持指定一周内的计划');
+      expect(getEmptyMessage('future-far')).toContain('暂时只支持制定一周内的计划');
     });
   });
 

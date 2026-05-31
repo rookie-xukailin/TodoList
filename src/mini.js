@@ -31,7 +31,7 @@ async function loadTasks() {
         const prio = t.priority || 'P2';
         const pct = _progress(t);
         const doneClass = pct === 100 ? ' done' : '';
-        const color = pct >= 100 ? '#4CAF50' : pct >= 60 ? '#8BC34A' : pct >= 30 ? '#FFC107' : '#BDBDBD';
+        const color = pct >= 100 ? '#4CAF50' : pct >= 60 ? '#8BC34A' : pct >= 30 ? '#FFC107' : pct >= 10 ? '#FF9800' : '#81D4FA';
         return `
       <div class="mini-task-item${doneClass}">
         <span class="mini-prio ${prio}">${prio}</span>
