@@ -30,6 +30,77 @@ body {
   color: var(--text-primary);
   overflow: hidden;
   user-select: none;
+  position: relative;
+}
+
+/* === Background Layer (透视背景) === */
+#bg-layer {
+  position: fixed;
+  top: 0; left: 0; right: 0; bottom: 0;
+  z-index: -1;
+  background-size: cover;
+  background-position: center;
+  background-repeat: no-repeat;
+  opacity: 0.12;
+  transition: opacity 0.6s ease, background-image 0.4s ease;
+  pointer-events: none;
+}
+
+/* 当有背景图时，面板使用半透明以便透视 */
+body.has-bg #sidebar,
+body.has-bg #summary-panel {
+  background: rgba(237, 244, 237, 0.85);
+}
+
+body.has-bg #main {
+  background: rgba(245, 249, 245, 0.75);
+}
+
+body.has-bg .task-item {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+body.has-bg .summary-card {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+body.has-bg .task-input {
+  background: rgba(255, 255, 255, 0.88);
+}
+
+/* === Background Settings Buttons === */
+.bg-actions {
+  display: flex;
+  gap: 6px;
+  margin-top: 10px;
+}
+
+.bg-btn {
+  width: 30px;
+  height: 30px;
+  border: 1px solid var(--border);
+  background: var(--bg-card);
+  border-radius: 50%;
+  cursor: pointer;
+  font-size: 13px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.15s;
+  box-shadow: var(--shadow-sm);
+  padding: 0;
+  line-height: 1;
+}
+
+.bg-btn:hover {
+  background: var(--accent);
+  border-color: var(--accent);
+  transform: scale(1.08);
+}
+
+.bg-btn-reset:hover {
+  background: var(--danger);
+  border-color: var(--danger);
 }
 
 /* === Sidebar (Calendar) === */

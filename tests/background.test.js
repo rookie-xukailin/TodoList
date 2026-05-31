@@ -1,0 +1,132 @@
+// Unit tests for background image feature
+jest.mock('electron');
+
+const Store = require('../src/store');
+const fs = require('fs');
+const path = require('path');
+
+describe('Background Image', () => {
+  let store;
+  const mockUserData = path.join(__dirname, '..', '.test-data', 'test-user');
+
+  beforeEach(() => {
+    if (fs.existsSync(mockUserData)) {
+      fs.rmSync(mockUserData, { recursive: true, force: true });
+    }
+    store = new Store();
+  });
+
+  afterAll(() => {
+    if (fs.existsSync(path.join(__dirname, '..', '.test-data'))) {
+      fs.rmSync(path.join(__dirname, '..', '.test-data'), { recursive: true, force: true });
+    }
+  });
+
+  describe('setBackground', () => {
+    test('should save a background data URL', () => {
+      const dataUrl = 'data:image/png;base64,iVBORw0KGgo=';
+      const result = store.setBackground(dataUrl);
+      expect(result).toBe(dataUrl);
+      expect(store.getBackground()).toBe(dataUrl);
+    });
+
+    test('should overwrite existing background', () => {
+      store.setBackground('data:image/png;base64,old=');
+      store.setBackground('data:image/png;base64,new=');
+      expect(store.getBackground()).toBe('data:image/png;base64,new=');
+    });
+
+    test('should persist background across reload', () => {
+      const dataUrl = 'data:image/jpeg;base64,/9j/test=';
+      store.setBackground(dataUrl);
+      expect(store.getBackground()).toBe(dataUrl);
+
+      const store2 = new Store();
+      expect(store2.getBackground()).toBe(dataUrl);
+    });
+  });
+
+  describe('getBackground', () => {
+    test('should return null when no background set', () => {
+      expect(store.getBackground()).toBeNull();
+    });
+
+    test('should return saved background', () => {
+      const dataUrl = 'data:image/webp;base64,UklGRiQ=';
+      store.setBackground(dataUrl);
+      expect(store.getBackground()).toBe(dataUrl);
+    });
+  });
+
+  describe('clearBackground', () => {
+    test('should clear background and return true', () => {
+      store.setBackground('data:image/png;base64,abc=');
+      expect(store.clearBackground()).toBe(true);
+      expect(store.getBackground()).toBeNull();
+    });
+
+    test('should return false when no background to clear', () => {
+      expect(store.clearBackground()).toBe(false);
+    });
+
+    test('should persist after clear', () => {
+      store.setBackground('data:image/png;base64,xyz=');
+      store.clearBackground();
+
+      const store2 = new Store();
+      expect(store2.getBackground()).toBeNull();
+    });
+  });
+
+  describe('Data integrity', () => {
+    test('background should not affect tasks', () => {
+      store.setBackground('data:image/png;base64,bg=');
+      store.addTask({ date: '2026-05-31', title: '任务' });
+      expect(store.getTasksByDate('2026-05-31')).toHaveLength(1);
+    });
+
+    test('background should not affect summaries', () => {
+      store.setBackground('data:image/png;base64,bg=');
+      store.addSummary({
+        weekStart: '2026-05-25',
+        weekEnd: '2026-05-31',
+        content: '{"rate":80}',
+      });
+      expect(store.getSummaries()).toHaveLength(1);
+    });
+
+    test('legacy data (no settings) should load with background=null', () => {
+      // Simulate legacy data by writing without settings
+      if (!fs.existsSync(mockUserData)) fs.mkdirSync(mockUserData, { recursive: true });
+      const legacyData = { tasks: [], summaries: [] };
+      fs.writeFileSync(
+        path.join(mockUserData, 'data.json'),
+        JSON.stringify(legacyData),
+        'utf-8'
+      );
+      const legacyStore = new Store();
+      expect(legacyStore.getBackground()).toBeNull();
+      // Should be able to set background on legacy data
+      legacyStore.setBackground('data:image/png;base64,test=');
+      expect(legacyStore.getBackground()).toBe('data:image/png;base64,test=');
+    });
+  });
+
+  describe('Data URL formats', () => {
+    test('should handle PNG data URL', () => {
+      store.setBackground('data:image/png;base64,PNGDATA=');
+      expect(store.getBackground()).toBe('data:image/png;base64,PNGDATA=');
+    });
+
+    test('should handle JPEG data URL', () => {
+      store.setBackground('data:image/jpeg;base64,JPEGDATA=');
+      expect(store.getBackground()).toBe('data:image/jpeg;base64,JPEGDATA=');
+    });
+
+    test('should handle large data URLs', () => {
+      const large = 'data:image/png;base64,' + 'A'.repeat(10000);
+      store.setBackground(large);
+      expect(store.getBackground()).toBe(large);
+    });
+  });
+});

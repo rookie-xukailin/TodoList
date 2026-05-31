@@ -3,16 +3,23 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:">
   <title>TodoList - 每日计划</title>
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
+  <!-- 背景图层 -->
+  <div id="bg-layer"></div>
+
   <!-- 左侧：日历面板 -->
   <aside id="sidebar">
     <div class="sidebar-header">
       <h1 class="app-title">TodoList</h1>
       <p class="app-subtitle">每日计划</p>
+      <div class="bg-actions">
+        <button id="pickBgBtn" class="bg-btn" title="更换背景图片">🖼️</button>
+        <button id="resetBgBtn" class="bg-btn bg-btn-reset" title="重置背景">↺</button>
+      </div>
     </div>
     <div id="calendar" class="calendar"></div>
   </aside>

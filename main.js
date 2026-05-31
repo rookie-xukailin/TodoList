@@ -1,5 +1,6 @@
-const { app, BrowserWindow, ipcMain } = require('electron');
+const { app, BrowserWindow, ipcMain, dialog } = require('electron');
 const path = require('path');
+const fs = require('fs');
 const Store = require('./src/store');
 
 let mainWindow;
@@ -42,6 +43,30 @@ ipcMain.handle('summaries:show', (_event, id) => store.showSummary(id));
 
 // IPC Handlers - Weekly check
 ipcMain.handle('app:checkWeeklySummary', () => store.checkAndGenerateSummary());
+
+// IPC Handlers - Background
+ipcMain.handle('bg:pickImage', async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: '选择背景图片',
+    filters: [{ name: '图片', extensions: ['png', 'jpg', 'jpeg', 'bmp', 'gif', 'webp'] }],
+    properties: ['openFile'],
+  });
+  if (result.canceled || result.filePaths.length === 0) return null;
+  const filePath = result.filePaths[0];
+  try {
+    const buf = fs.readFileSync(filePath);
+    const ext = path.extname(filePath).toLowerCase().replace('.', '');
+    const mime = ext === 'jpg' ? 'jpeg' : ext;
+    const dataUrl = `data:image/${mime};base64,${buf.toString('base64')}`;
+    store.setBackground(dataUrl);
+    return dataUrl;
+  } catch {
+    return null;
+  }
+});
+
+ipcMain.handle('bg:get', () => store.getBackground());
+ipcMain.handle('bg:clear', () => store.clearBackground());
 
 app.whenReady().then(createWindow);
 app.on('window-all-closed', () => app.quit());

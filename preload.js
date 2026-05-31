@@ -18,4 +18,9 @@ contextBridge.exposeInMainWorld('api', {
 
   // App
   checkWeeklySummary: () => ipcRenderer.invoke('app:checkWeeklySummary'),
+
+  // Background
+  pickBackgroundImage: () => ipcRenderer.invoke('bg:pickImage'),
+  getBackground: () => ipcRenderer.invoke('bg:get'),
+  clearBackground: () => ipcRenderer.invoke('bg:clear'),
 });

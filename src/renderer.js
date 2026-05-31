@@ -70,6 +70,35 @@ async function init() {
     if (e.key === 'Enter') addTask();
   });
 
+  // --- Background Image ---
+  const bgLayer = document.getElementById('bg-layer');
+  const pickBgBtn = document.getElementById('pickBgBtn');
+  const resetBgBtn = document.getElementById('resetBgBtn');
+
+  async function applyBackground(dataUrl) {
+    if (dataUrl) {
+      bgLayer.style.backgroundImage = `url(${dataUrl})`;
+      document.body.classList.add('has-bg');
+    } else {
+      bgLayer.style.backgroundImage = '';
+      document.body.classList.remove('has-bg');
+    }
+  }
+
+  pickBgBtn.addEventListener('click', async () => {
+    const dataUrl = await window.api.pickBackgroundImage();
+    if (dataUrl) applyBackground(dataUrl);
+  });
+
+  resetBgBtn.addEventListener('click', async () => {
+    await window.api.clearBackground();
+    applyBackground(null);
+  });
+
+  // Load saved background on startup
+  const savedBg = await window.api.getBackground();
+  if (savedBg) applyBackground(savedBg);
+
   // Init data
   formatDateHeader(today);
   await refreshCalendarData();

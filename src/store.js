@@ -16,9 +16,10 @@ class Store {
         this.data = JSON.parse(raw);
         if (!this.data.tasks) this.data.tasks = [];
         if (!this.data.summaries) this.data.summaries = [];
+        if (!this.data.settings) this.data.settings = {};
       }
     } catch {
-      this.data = { tasks: [], summaries: [] };
+      this.data = { tasks: [], summaries: [], settings: {} };
     }
   }
 
@@ -119,6 +120,27 @@ class Store {
       this._save();
     }
     return s || null;
+  }
+
+  // --- Background ---
+  getBackground() {
+    return this.data.settings?.backgroundImage || null;
+  }
+
+  setBackground(dataUrl) {
+    if (!this.data.settings) this.data.settings = {};
+    this.data.settings.backgroundImage = dataUrl;
+    this._save();
+    return dataUrl;
+  }
+
+  clearBackground() {
+    if (this.data.settings) {
+      this.data.settings.backgroundImage = null;
+      this._save();
+      return true;
+    }
+    return false;
   }
 
   checkAndGenerateSummary() {
