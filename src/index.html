@@ -1,0 +1,108 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data: file:">
+  <title>TodoList - 每日计划</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 背景图层 -->
+  <div id="bg-layer"></div>
+
+  <!-- 裁剪模态框 -->
+  <div id="cropModal" class="crop-modal hidden">
+    <div class="crop-overlay"></div>
+    <div class="crop-dialog">
+      <div class="crop-header">
+        <span>裁剪背景图片</span>
+        <button id="cropCancelBtn" class="crop-close-btn">✕</button>
+      </div>
+      <div class="crop-canvas-wrap" id="cropCanvasWrap">
+        <div class="crop-image-inner">
+          <canvas id="cropCanvas"></canvas>
+          <div id="cropBox" class="crop-box">
+            <div class="crop-handle nw" data-dir="nw"></div>
+            <div class="crop-handle n" data-dir="n"></div>
+            <div class="crop-handle ne" data-dir="ne"></div>
+            <div class="crop-handle w" data-dir="w"></div>
+            <div class="crop-handle e" data-dir="e"></div>
+            <div class="crop-handle sw" data-dir="sw"></div>
+            <div class="crop-handle s" data-dir="s"></div>
+            <div class="crop-handle se" data-dir="se"></div>
+          </div>
+        </div>
+      </div>
+      <div class="crop-footer">
+        <button id="cropCancelBtn2" class="crop-btn cancel">取消</button>
+        <button id="cropConfirmBtn" class="crop-btn confirm">确认裁剪</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 左侧：日历面板 -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <h1 class="app-title">TodoList</h1>
+      <p class="app-subtitle">每日计划</p>
+      <div class="bg-actions">
+        <button id="pickBgBtn" class="bg-btn" title="更换背景图片">🖼️</button>
+        <button id="resetBgBtn" class="bg-btn bg-btn-reset" title="重置背景">↺</button>
+      </div>
+      <div class="opacity-slider-wrap" id="opacitySliderWrap" style="display:none">
+        <label class="opacity-label">透明度</label>
+        <div class="opacity-row">
+          <input type="range" id="opacitySlider" class="opacity-slider" min="5" max="60" value="22" />
+          <span id="opacityValue" class="opacity-value">22%</span>
+        </div>
+      </div>
+    </div>
+    <div id="calendar" class="calendar"></div>
+  </aside>
+
+  <!-- 中间：任务列表 -->
+  <main id="main">
+    <header class="main-header">
+      <div class="date-display">
+        <span id="selectedDateText" class="date-text"></span>
+        <span id="selectedWeekday" class="weekday-text"></span>
+      </div>
+      <div class="stats-bar" id="statsBar"></div>
+    </header>
+    <div id="taskList" class="task-list"></div>
+    <div class="add-task-area">
+      <select id="prioritySelect" class="priority-select">
+        <option value="P0">P0</option>
+        <option value="P1">P1</option>
+        <option value="P2" selected>P2</option>
+      </select>
+      <input
+        type="text"
+        id="taskInput"
+        class="task-input"
+        placeholder="添加新任务，按回车确认..."
+        autocomplete="off"
+      />
+      <button id="addBtn" class="add-btn">+</button>
+    </div>
+  </main>
+
+  <!-- 右侧：每周总结 -->
+  <aside id="summary-panel">
+    <div class="summary-header">
+      <h2 class="summary-title">周工作总结</h2>
+    </div>
+    <div id="summaryContent" class="summary-content"></div>
+    <div class="summary-footer">
+      <button id="toggleHistoryBtn" class="history-btn">查看历史总结</button>
+    </div>
+    <div id="historyList" class="history-list hidden"></div>
+  </aside>
+
+  <script src="calendar.js"></script>
+  <script src="tasks.js"></script>
+  <script src="summary.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>

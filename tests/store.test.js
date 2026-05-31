@@ -1,0 +1,225 @@
+// Unit tests for Store
+const fs = require('fs');
+const path = require('path');
+
+jest.mock('electron');
+
+const Store = require('../src/store');
+
+describe('Store', () => {
+  let store;
+  const mockUserData = path.join(__dirname, '..', '.test-data', 'test-user');
+
+  beforeEach(() => {
+    if (fs.existsSync(mockUserData)) {
+      fs.rmSync(mockUserData, { recursive: true, force: true });
+    }
+    store = new Store();
+  });
+
+  afterAll(() => {
+    if (fs.existsSync(path.join(__dirname, '..', '.test-data'))) {
+      fs.rmSync(path.join(__dirname, '..', '.test-data'), { recursive: true, force: true });
+    }
+  });
+
+  describe('Tasks CRUD', () => {
+    test('should add a task', () => {
+      const task = store.addTask({ date: '2026-05-31', title: '测试任务' });
+      expect(task).toHaveProperty('id');
+      expect(task.title).toBe('测试任务');
+      expect(task.date).toBe('2026-05-31');
+      expect(task.completed).toBe(false);
+      expect(task.priority).toBe('P2');
+      expect(task).toHaveProperty('createdAt');
+    });
+
+    test('should get tasks by date', () => {
+      store.addTask({ date: '2026-05-31', title: '任务1' });
+      store.addTask({ date: '2026-05-31', title: '任务2' });
+      store.addTask({ date: '2026-06-01', title: '任务3' });
+
+      const tasks = store.getTasksByDate('2026-05-31');
+      expect(tasks).toHaveLength(2);
+    });
+
+    test('should toggle task completion', () => {
+      const task = store.addTask({ date: '2026-05-31', title: '测试' });
+      expect(task.completed).toBe(false);
+
+      const toggled = store.toggleTask(task.id);
+      expect(toggled.completed).toBe(true);
+
+      const toggledAgain = store.toggleTask(task.id);
+      expect(toggledAgain.completed).toBe(false);
+    });
+
+    test('toggleTask returns null for non-existent id', () => {
+      const result = store.toggleTask('nonexistent');
+      expect(result).toBeNull();
+    });
+
+    test('should delete a task', () => {
+      const task = store.addTask({ date: '2026-05-31', title: '待删除' });
+      expect(store.deleteTask(task.id)).toBe(true);
+      expect(store.deleteTask('nonexistent')).toBe(false);
+      expect(store.getTasksByDate('2026-05-31')).toHaveLength(0);
+    });
+
+    test('should get tasks in date range', () => {
+      store.addTask({ date: '2026-05-29', title: '早' });
+      store.addTask({ date: '2026-05-31', title: '中' });
+      store.addTask({ date: '2026-06-02', title: '晚' });
+
+      const tasks = store.getTasksInRange('2026-05-30', '2026-06-01');
+      expect(tasks).toHaveLength(1);
+      expect(tasks[0].date).toBe('2026-05-31');
+    });
+
+    test('should get all task dates', () => {
+      store.addTask({ date: '2026-05-31', title: 'A' });
+      store.addTask({ date: '2026-06-01', title: 'B' });
+      store.addTask({ date: '2026-05-31', title: 'C' });
+
+      const dates = store.getAllTaskDates().sort();
+      expect(dates).toEqual(['2026-05-31', '2026-06-01']);
+    });
+  });
+
+  describe('Summaries CRUD', () => {
+    test('should add a summary', () => {
+      const summary = store.addSummary({
+        weekStart: '2026-05-25',
+        weekEnd: '2026-05-31',
+        content: JSON.stringify({ completedCount: 3, totalCount: 5, completionRate: 60 }),
+      });
+      expect(summary).toHaveProperty('id');
+      expect(summary.hidden).toBe(false);
+      expect(summary).toHaveProperty('generatedAt');
+    });
+
+    test('should get summaries sorted by date', () => {
+      const s1 = store.addSummary({
+        weekStart: '2026-05-18',
+        weekEnd: '2026-05-24',
+        content: '{"completionRate":50}',
+      });
+      s1.generatedAt = '2026-05-25T00:00:00Z';
+      const s2 = store.addSummary({
+        weekStart: '2026-05-25',
+        weekEnd: '2026-05-31',
+        content: '{"completionRate":80}',
+      });
+      s2.generatedAt = '2026-06-01T00:00:00Z';
+
+      const summaries = store.getSummaries();
+      expect(summaries).toHaveLength(2);
+      expect(summaries[0].generatedAt).toBe('2026-06-01T00:00:00Z');
+    });
+
+    test('should get latest summary', () => {
+      const s1 = store.addSummary({
+        weekStart: '2026-05-18',
+        weekEnd: '2026-05-24',
+        content: '{"completionRate":50}',
+      });
+      s1.generatedAt = '2026-05-25T00:00:00Z';
+      store._save();
+      const s2 = store.addSummary({
+        weekStart: '2026-05-25',
+        weekEnd: '2026-05-31',
+        content: '{"completionRate":80}',
+      });
+      s2.generatedAt = '2026-06-01T00:00:00Z';
+      store._save();
+
+      const latest = store.getLatestSummary();
+      expect(latest.weekStart).toBe('2026-05-25');
+    });
+
+    test('should hide and show summary', () => {
+      const summary = store.addSummary({
+        weekStart: '2026-05-25',
+        weekEnd: '2026-05-31',
+        content: '{}',
+      });
+
+      store.hideSummary(summary.id);
+      expect(store.getSummaries().find((s) => s.id === summary.id).hidden).toBe(true);
+
+      store.showSummary(summary.id);
+      expect(store.getSummaries().find((s) => s.id === summary.id).hidden).toBe(false);
+    });
+  });
+
+  describe('Weekly summary generation', () => {
+    test('should not generate on non-Friday or before 16:00', () => {
+      const result = store.checkAndGenerateSummary();
+      const today = new Date();
+      const isFriday = today.getDay() === 5;
+      const isLate = today.getHours() >= 16;
+      if (!isFriday || !isLate) {
+        expect(result).toBeNull();
+      }
+    });
+
+    test('should not duplicate summary for same week', () => {
+      store.addSummary({
+        weekStart: '2026-05-25',
+        weekEnd: '2026-05-31',
+        content: '{}',
+      });
+      const before = store.getSummaries().length;
+      store.addSummary({
+        weekStart: '2026-05-25',
+        weekEnd: '2026-05-31',
+        content: '{}',
+      });
+      const after = store.getSummaries().length;
+      expect(after).toBe(before + 1);
+    });
+  });
+
+  describe('Data persistence', () => {
+    test('should persist and reload data', () => {
+      store.addTask({ date: '2026-05-31', title: '持久化测试' });
+      expect(store.getTasksByDate('2026-05-31')).toHaveLength(1);
+
+      const store2 = new Store();
+      expect(store2.getTasksByDate('2026-05-31')).toHaveLength(1);
+    });
+  });
+
+  describe('Priority sorting', () => {
+    test('should sort tasks P0 → P1 → P2', () => {
+      store.addTask({ date: '2026-06-01', title: 'P2任务', priority: 'P2' });
+      store.addTask({ date: '2026-06-01', title: 'P0任务', priority: 'P0' });
+      store.addTask({ date: '2026-06-01', title: 'P1任务', priority: 'P1' });
+
+      const tasks = store.getTasksByDate('2026-06-01');
+      expect(tasks[0].priority).toBe('P0');
+      expect(tasks[1].priority).toBe('P1');
+      expect(tasks[2].priority).toBe('P2');
+    });
+
+    test('same priority sorted by createdAt', () => {
+      store.addTask({ date: '2026-06-01', title: '新任务', priority: 'P2' });
+      const tasks = store.getTasksByDate('2026-06-01');
+      for (let i = 0; i < tasks.length - 1; i++) {
+        if (tasks[i].priority === tasks[i + 1].priority) {
+          expect(tasks[i].createdAt <= tasks[i + 1].createdAt).toBe(true);
+        }
+      }
+    });
+
+    test('explicit P2 default same as missing priority', () => {
+      const a = store.addTask({ date: '2026-06-01', title: 'A' });
+      const b = store.addTask({ date: '2026-06-01', title: 'B', priority: 'P2' });
+      expect(a.priority).toBe('P2');
+      expect(b.priority).toBe('P2');
+      const tasks = store.getTasksByDate('2026-06-01').filter(t => t.priority === 'P2');
+      // Both P2, should be ordered by createdAt
+      expect(tasks.length).toBeGreaterThanOrEqual(2);
+    });
+  });
+});

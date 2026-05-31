@@ -1,0 +1,33 @@
+const { contextBridge, ipcRenderer } = require('electron');
+
+contextBridge.exposeInMainWorld('api', {
+  // Tasks
+  getTasksByDate: (date) => ipcRenderer.invoke('tasks:getByDate', date),
+  getTasksInRange: (startDate, endDate) => ipcRenderer.invoke('tasks:getRange', startDate, endDate),
+  addTask: (task) => ipcRenderer.invoke('tasks:add', task),
+  toggleTask: (id) => ipcRenderer.invoke('tasks:toggle', id),
+  deleteTask: (id) => ipcRenderer.invoke('tasks:delete', id),
+  getAllTaskDates: () => ipcRenderer.invoke('tasks:getAllDates'),
+
+  // Summaries
+  getSummaries: () => ipcRenderer.invoke('summaries:getAll'),
+  getLatestSummary: () => ipcRenderer.invoke('summaries:getLatest'),
+  addSummary: (summary) => ipcRenderer.invoke('summaries:add', summary),
+  hideSummary: (id) => ipcRenderer.invoke('summaries:hide', id),
+  showSummary: (id) => ipcRenderer.invoke('summaries:show', id),
+
+  // App
+  checkWeeklySummary: () => ipcRenderer.invoke('app:checkWeeklySummary'),
+  showMainWindow: () => ipcRenderer.invoke('app:showMain'),
+  getMiniBounds: () => ipcRenderer.invoke('mini:getBounds'),
+  setMiniBounds: (bounds) => ipcRenderer.invoke('mini:setBounds', bounds),
+  getTodayTasks: () => ipcRenderer.invoke('mini:getTodayTasks'),
+
+  // Background
+  pickBackgroundImage: () => ipcRenderer.invoke('bg:pickImage'),
+  saveBackground: (dataUrl) => ipcRenderer.invoke('bg:save', dataUrl),
+  getBackground: () => ipcRenderer.invoke('bg:get'),
+  clearBackground: () => ipcRenderer.invoke('bg:clear'),
+  getOpacity: () => ipcRenderer.invoke('bg:getOpacity'),
+  setOpacity: (value) => ipcRenderer.invoke('bg:setOpacity', value),
+});

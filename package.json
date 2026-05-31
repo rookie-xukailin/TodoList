@@ -1,0 +1,52 @@
+{
+  "name": "todolist",
+  "version": "1.0.0",
+  "description": "小清新风格的Windows TodoList应用",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "jest --passWithNoTests",
+    "build": "npm test && electron-builder --win --dir",
+    "build:portable": "npm test && electron-builder --win",
+    "build:commit": "npm test && git add -A && git commit -m \"build: auto commit after passing tests\" || true"
+  },
+  "author": "rookie-xukailin",
+  "license": "MIT",
+  "build": {
+    "appId": "com.rookie.todolist",
+    "productName": "TodoList",
+    "directories": {
+      "output": "dist"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "src/**/*",
+      "node_modules/**/*",
+      "package.json"
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ],
+      "signAndEditExecutable": false
+    },
+    "portable": {
+      "artifactName": "TodoList-v${version}-portable.exe"
+    }
+  },
+  "devDependencies": {
+    "electron": "^41.0.1",
+    "electron-builder": "^26.8.1",
+    "jest": "^30.0.0"
+  },
+  "jest": {
+    "testEnvironment": "node",
+    "testMatch": [
+      "**/tests/**/*.test.js"
+    ]
+  }
+}
