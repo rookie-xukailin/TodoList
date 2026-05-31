@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self'">
+  <title>TodoList - 每日计划</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- 左侧：日历面板 -->
+  <aside id="sidebar">
+    <div class="sidebar-header">
+      <h1 class="app-title">TodoList</h1>
+      <p class="app-subtitle">每日计划</p>
+    </div>
+    <div id="calendar" class="calendar"></div>
+  </aside>
+
+  <!-- 中间：任务列表 -->
+  <main id="main">
+    <header class="main-header">
+      <div class="date-display">
+        <span id="selectedDateText" class="date-text"></span>
+        <span id="selectedWeekday" class="weekday-text"></span>
+      </div>
+      <div class="stats-bar" id="statsBar"></div>
+    </header>
+    <div id="taskList" class="task-list"></div>
+    <div class="add-task-area">
+      <input
+        type="text"
+        id="taskInput"
+        class="task-input"
+        placeholder="添加新任务，按回车确认..."
+        autocomplete="off"
+      />
+      <button id="addBtn" class="add-btn">+</button>
+    </div>
+  </main>
+
+  <!-- 右侧：每周总结 -->
+  <aside id="summary-panel">
+    <div class="summary-header">
+      <h2 class="summary-title">本周总结</h2>
+    </div>
+    <div id="summaryContent" class="summary-content"></div>
+    <div class="summary-footer">
+      <button id="toggleHistoryBtn" class="history-btn">查看历史总结</button>
+    </div>
+    <div id="historyList" class="history-list hidden"></div>
+  </aside>
+
+  <script src="calendar.js"></script>
+  <script src="tasks.js"></script>
+  <script src="summary.js"></script>
+  <script src="renderer.js"></script>
+</body>
+</html>
