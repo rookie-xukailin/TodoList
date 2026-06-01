@@ -1,7 +1,6 @@
 // Main renderer - wires everything together
 
-// Global report opener (available before init)
-window._openReport = function(type, name) { window.api.openReport(type, name); };
+// Main renderer - wires everything together
 
 function todayLocalStr() {
   const d = new Date();
