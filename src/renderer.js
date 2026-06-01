@@ -321,10 +321,31 @@ async function init() {
 
   // Export today button
   document.getElementById('exportTodayBtn').addEventListener('click', async () => {
+    // Clean up any leftover edit overlays
+    document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
     const tasks = await window.api.getTasksByDate(today);
-    if (tasks.length === 0) { alert('今日暂无任务'); return; }
-    const path = await window.api.exportToday(tasks);
-    alert('已导出到桌面：' + path);
+    if (tasks.length === 0) {
+      const msg = document.createElement('div');
+      msg.className = 'export-toast';
+      msg.textContent = '今日暂无任务';
+      document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 2000);
+      return;
+    }
+    try {
+      const path = await window.api.exportToday(tasks);
+      const msg = document.createElement('div');
+      msg.className = 'export-toast export-toast-ok';
+      msg.textContent = '已导出到桌面';
+      document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 3000);
+    } catch (e) {
+      const msg = document.createElement('div');
+      msg.className = 'export-toast export-toast-err';
+      msg.textContent = '导出失败：' + e.message;
+      document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 3000);
+    }
   });
 
   // Init data

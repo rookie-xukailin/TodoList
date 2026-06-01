@@ -152,6 +152,10 @@ class TaskManager {
   _startEdit(item, id) {
     if (!this.editable || this._editingId) return;
     this._editingId = id;
+
+    // Remove any orphaned overlay from previous aborted edits
+    document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
+
     const task = this.tasks.find(t => t.id === id);
     const oldTitle = task ? task.title : '';
     const oldPriority = (task && task.priority) ? task.priority.trim().toUpperCase() : 'P2';
