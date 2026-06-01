@@ -1125,13 +1125,14 @@ body.has-bg .bg-btn {
 
 /* === Settings Button === */
 .settings-btn {
-  display: block; width: 100%; padding: 8px 0; margin: 8px 0 0 0;
-  border: 1px dashed var(--accent); background: var(--accent-light);
-  border-radius: 14px; cursor: pointer; font-size: 13px;
-  color: var(--accent); font-weight: 600; font-family: var(--font);
+  display: inline-block; padding: 6px 14px; margin: 10px 0 6px 0;
+  border: 2px solid var(--accent); background: var(--bg-card);
+  border-radius: 18px; cursor: pointer; font-size: 13px;
+  color: var(--accent); font-weight: 700; font-family: var(--font);
   text-align: center; transition: all 0.15s;
+  box-shadow: 0 1px 4px rgba(126,203,118,0.3);
 }
-.settings-btn:hover { background: var(--accent); color: white; border-style: solid; }
+.settings-btn:hover { background: var(--accent); color: white; transform: scale(1.03); }
 
 /* === LLM Settings Panel === */
 .llm-settings-modal {
