@@ -8,13 +8,14 @@
     "test": "jest --runInBand --passWithNoTests",
     "build": "npm test && electron-builder --win --dir",
     "build:portable": "npm test && electron-builder --win",
-    "build:commit": "npm test && git add -A && git commit -m \"build: auto commit after passing tests\" || true"
+    "build:nsis": "npm test && electron-builder --win"
   },
   "author": "rookie-xukailin",
   "license": "MIT",
   "build": {
     "appId": "com.rookie.todolist",
     "productName": "TodoList",
+    "icon": "assets/icon.png",
     "directories": {
       "output": "dist"
     },
@@ -26,16 +27,13 @@
       "package.json"
     ],
     "win": {
-      "target": [
-        {
-          "target": "portable",
-          "arch": ["x64"]
-        }
-      ],
+      "target": "nsis",
       "signAndEditExecutable": false
     },
-    "portable": {
-      "artifactName": "TodoList-v${version}-portable.exe"
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TodoList-Setup-v${version}.exe"
     }
   },
   "devDependencies": {
