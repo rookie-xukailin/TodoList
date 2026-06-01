@@ -196,7 +196,14 @@ ipcMain.handle('tasks:migrate', () => store.migrateUnfinishedTasks());
 // IPC: export today's tasks as email-style HTML
 const esc = (s) => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
-ipcMain.handle('export:today', (_event, tasksJson) => {
+ipcMain.handle('export:today', (_event, tasksJson, llmHtml) => {
+  if (llmHtml) {
+    const now = new Date();
+    const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+    const filePath = require('path').join(require('os').homedir(), 'Desktop', `今日进展_${dateStr}.html`);
+    require('fs').writeFileSync(filePath, llmHtml, 'utf-8');
+    return filePath;
+  }
   const tasks = JSON.parse(tasksJson);
   const now = new Date();
   const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
@@ -236,7 +243,17 @@ ${tasks.map((t,i) => section(t,i+1)).join('')}
 });
 
 // IPC: export week report
-ipcMain.handle('export:week', (_event, tasksJson) => {
+ipcMain.handle('export:week', (_event, tasksJson, llmHtml) => {
+  if (llmHtml) {
+    const now = new Date();
+    const dayOfWeek = now.getDay();
+    const monday = new Date(now);
+    monday.setDate(now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
+    const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth()+1).padStart(2,'0')}-${String(monday.getDate()).padStart(2,'0')}`;
+    const filePath = require('path').join(require('os').homedir(), 'Desktop', `本周周报_${mondayStr}.html`);
+    require('fs').writeFileSync(filePath, llmHtml, 'utf-8');
+    return filePath;
+  }
   const allTasks = JSON.parse(tasksJson);
   const now = new Date();
   const weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
@@ -373,6 +390,26 @@ ipcMain.handle('bg:get', () => store.getBackground());
 ipcMain.handle('bg:clear', () => store.clearBackground());
 ipcMain.handle('bg:getOpacity', () => store.getOpacity());
 ipcMain.handle('bg:setOpacity', (_event, value) => store.setOpacity(value));
+
+// ---- LLM ----
+const LLM = require('./src/llm');
+
+ipcMain.handle('llm:getSettings', () => store.getLLMSettings());
+ipcMain.handle('llm:saveSettings', (_e, fields) => store.setLLMSettings(fields));
+
+ipcMain.handle('llm:test', async (_e, url, key) => {
+  return await LLM.testConnection(url, key);
+});
+
+ipcMain.handle('llm:generate', async (_e, options) => {
+  try {
+    const s = store.getLLMSettings();
+    const text = await LLM.chat(s.apiUrl, s.apiKey, options.systemPrompt, options.userContent, options.opts);
+    return { ok: true, text };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
 
 // ---- App Lifecycle ----
 app.whenReady().then(() => {

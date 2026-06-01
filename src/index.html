@@ -58,9 +58,35 @@
         </div>
       </div>
     </div>
+    <button id="settingsBtn" class="settings-btn" title="LLM 设置">⚙️</button>
     <div id="calendar" class="calendar"></div>
     <div class="app-version">v1.0.0</div>
   </aside>
+
+  <!-- LLM 设置面板 -->
+  <div id="llmSettingsModal" class="llm-settings-modal" style="display:none">
+    <div class="llm-settings-overlay"></div>
+    <div class="llm-settings-card">
+      <div class="llm-settings-header">
+        <span>LLM 设置</span>
+        <button id="llmSettingsClose" class="crop-close-btn">✕</button>
+      </div>
+      <div class="llm-settings-body">
+        <label>API 地址</label>
+        <input id="llmApiUrl" placeholder="https://api.openai.com/v1" />
+        <label>API Key</label>
+        <input id="llmApiKey" type="password" placeholder="sk-..." />
+        <label>日报模板 <span class="llm-hint">占位符: {{date}} {{tasks}} {{total}} {{completed}}</span></label>
+        <textarea id="llmDailyTemplate" rows="5" placeholder="## 今日工作进展&#10;{{tasks}}&#10;&#10;## 风险与问题&#10;{{issues}}&#10;&#10;## 明日计划&#10;待定"></textarea>
+        <label>周报模板 <span class="llm-hint">占位符: {{weekRange}} {{tasks}} {{stats}}</span></label>
+        <textarea id="llmWeeklyTemplate" rows="6" placeholder="## 本周工作总结 ({{weekRange}})&#10;&#10;### 完成情况&#10;{{tasks}}&#10;&#10;### 数据分析&#10;{{stats}}&#10;&#10;### 下周计划&#10;待定"></textarea>
+      </div>
+      <div class="llm-settings-footer">
+        <button id="llmTestBtn" class="llm-btn test">测试连接</button>
+        <button id="llmSaveBtn" class="llm-btn save">保存</button>
+      </div>
+    </div>
+  </div>
 
   <!-- 中间：任务列表 -->
   <main id="main">
@@ -99,7 +125,9 @@
     <div id="summaryContent" class="summary-content"></div>
     <div class="summary-footer">
       <button id="toggleHistoryBtn" class="history-btn">查看历史总结</button>
+      <button id="llmAnalysisBtn" class="history-btn" style="margin-top:6px">🤖 AI 分析本周工作</button>
     </div>
+    <div id="llmAnalysisResult" class="llm-analysis-result" style="display:none"></div>
     <div id="historyList" class="history-list hidden"></div>
   </aside>
 

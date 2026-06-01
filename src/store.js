@@ -220,6 +220,26 @@ class Store {
     return value;
   }
 
+  // --- LLM Settings ---
+  getLLMSettings() {
+    return {
+      apiUrl: this.data.settings?.apiUrl || '',
+      apiKey: this.data.settings?.apiKey || '',
+      dailyTemplate: this.data.settings?.dailyTemplate || '',
+      weeklyTemplate: this.data.settings?.weeklyTemplate || '',
+    };
+  }
+
+  setLLMSettings(fields) {
+    if (!this.data.settings) this.data.settings = {};
+    if (fields.apiUrl !== undefined) this.data.settings.apiUrl = fields.apiUrl;
+    if (fields.apiKey !== undefined) this.data.settings.apiKey = fields.apiKey;
+    if (fields.dailyTemplate !== undefined) this.data.settings.dailyTemplate = fields.dailyTemplate;
+    if (fields.weeklyTemplate !== undefined) this.data.settings.weeklyTemplate = fields.weeklyTemplate;
+    this._save();
+    return this.getLLMSettings();
+  }
+
   _toLocalStr(date) {
     const y = String(date.getFullYear()).padStart(4, '0');
     const m = String(date.getMonth() + 1).padStart(2, '0');

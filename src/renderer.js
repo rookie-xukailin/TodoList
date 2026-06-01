@@ -320,52 +320,184 @@ async function init() {
   // Migrate yesterday's unfinished tasks
   await window.api.migrateTasks();
 
-  // Export today button
-  document.getElementById('exportTodayBtn').addEventListener('click', async () => {
-    // Clean up any leftover edit overlays
-    document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
-    const tasks = await window.api.getTasksByDate(today);
-    if (tasks.length === 0) {
-      const msg = document.createElement('div');
-      msg.className = 'export-toast';
-      msg.textContent = '今日暂无任务';
-      document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 2000);
-      return;
-    }
-    try {
-      const path = await window.api.exportToday(tasks);
-      const msg = document.createElement('div');
-      msg.className = 'export-toast export-toast-ok';
-      msg.textContent = '已导出到桌面';
-      document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 3000);
-    } catch (e) {
-      const msg = document.createElement('div');
-      msg.className = 'export-toast export-toast-err';
-      msg.textContent = '导出失败：' + e.message;
-      document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 3000);
-    }
+  // ─── LLM Settings Panel ───
+  const llmModal = document.getElementById('llmSettingsModal');
+  let llmSettings = await window.api.llmGetSettings();
+
+  document.getElementById('settingsBtn').addEventListener('click', () => {
+    llmModal.style.display = 'flex';
+    document.getElementById('llmApiUrl').value = llmSettings.apiUrl || '';
+    document.getElementById('llmApiKey').value = llmSettings.apiKey || '';
+    document.getElementById('llmDailyTemplate').value = llmSettings.dailyTemplate || '';
+    document.getElementById('llmWeeklyTemplate').value = llmSettings.weeklyTemplate || '';
+  });
+  document.getElementById('llmSettingsClose').addEventListener('click', () => { llmModal.style.display = 'none'; });
+  document.getElementById('llmSettingsModal').querySelector('.llm-settings-overlay').addEventListener('click', () => { llmModal.style.display = 'none'; });
+
+  document.getElementById('llmSaveBtn').addEventListener('click', async () => {
+    llmSettings = await window.api.llmSaveSettings({
+      apiUrl: document.getElementById('llmApiUrl').value,
+      apiKey: document.getElementById('llmApiKey').value,
+      dailyTemplate: document.getElementById('llmDailyTemplate').value,
+      weeklyTemplate: document.getElementById('llmWeeklyTemplate').value,
+    });
+    llmModal.style.display = 'none';
+    showToast('设置已保存', 'ok');
   });
 
-  // Export week report button
+  document.getElementById('llmTestBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('llmTestBtn');
+    btn.textContent = '测试中...'; btn.disabled = true;
+    const r = await window.api.llmTest(
+      document.getElementById('llmApiUrl').value,
+      document.getElementById('llmApiKey').value
+    );
+    btn.textContent = '测试连接'; btn.disabled = false;
+    showToast(r.ok ? '连接成功' : '连接失败: ' + r.error, r.ok ? 'ok' : 'err');
+  });
+
+  function showToast(text, type) {
+    const msg = document.createElement('div');
+    msg.className = 'export-toast' + (type === 'ok' ? ' export-toast-ok' : type === 'err' ? ' export-toast-err' : '');
+    msg.textContent = text.charAt(0).toUpperCase() + text.slice(1);
+    document.body.appendChild(msg);
+    setTimeout(() => { msg.style.opacity = 0; setTimeout(() => msg.remove(), 600); }, 2500);
+  }
+
+  function hasLLM() { return !!(llmSettings.apiUrl && llmSettings.apiKey); }
+
+  function buildTaskText(tasks, dateLabel) {
+    let text = dateLabel + '\n';
+    tasks.forEach((t, i) => {
+      text += `\n任务${i+1}：${t.title} (优先级:${t.priority||'P2'}, 进度:${t.progress??0}%)\n`;
+      if (t.details) {
+        try {
+          const d = JSON.parse(t.details);
+          if (d.completion) text += `  完成情况: ${d.completion}\n`;
+          if (d.deliverables) text += `  产出交付: ${d.deliverables}\n`;
+          if (d.issues) text += `  遇到的问题: ${d.issues}\n`;
+          if (d.followUp) text += `  后续跟进: ${d.followUp}\n`;
+          if (d.notes) text += `  备注: ${d.notes}\n`;
+        } catch {}
+      }
+    });
+    return text;
+  }
+
+  async function smartExport(tasks, template, dateLabel, fileName) {
+    if (hasLLM() && template) {
+      const rawData = buildTaskText(tasks, dateLabel);
+      const total = tasks.length, completed = tasks.filter(t => (t.progress??0)===100).length;
+      const statsText = `共${total}项，完成${completed}项，完成率${total>0?Math.round(completed/total*100):0}%`;
+      const userContent = template
+        .replace(/{{tasks}}/g, rawData)
+        .replace(/{{stats}}/g, statsText)
+        .replace(/{{total}}/g, String(total))
+        .replace(/{{completed}}/g, String(completed))
+        .replace(/{{date}}/g, dateLabel)
+        .replace(/{{weekRange}}/g, dateLabel)
+        .replace(/{{issues}}/g, tasks.filter(t=>{
+          try{const d=JSON.parse(t.details||'{}');return !!d.issues}catch{return false}
+        }).map(t=>{const d=JSON.parse(t.details||'{}');return t.title+': '+d.issues}).join('\n')||'无');
+
+      showToast('AI生成中...', 'ok');
+      const r = await window.api.llmGenerate({
+        systemPrompt: '你是一个专业的工作报告助手。请根据以下任务数据，按照用户提供的模板格式，生成一份简洁、专业的HTML格式工作汇报。使用微软雅黑字体，保留用户模板中的所有标题结构。只输出完整的HTML代码，不要加任何解释。',
+        userContent,
+      });
+      if (r.ok && r.text) {
+        const html = extractHTML(r.text);
+        require('electron') || true;
+        return { html };
+      }
+    }
+    // Fallback: call original export
+    return null;
+  }
+
+  function extractHTML(text) {
+    const m = text.match(/<!DOCTYPE html>[\s\S]*<\/html>/i);
+    return m ? m[0] : text;
+  }
+
+  // Export today button (LLM-aware)
+  document.getElementById('exportTodayBtn').addEventListener('click', async () => {
+    document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
+    const tasks = await window.api.getTasksByDate(today);
+    if (tasks.length === 0) { showToast('今日暂无任务'); return; }
+    const dateLabel = `${today} ${['日','一','二','三','四','五','六'][new Date().getDay()]}`;
+    const llmResult = hasLLM() ? await smartExport(tasks, llmSettings.dailyTemplate, dateLabel, 'today') : null;
+    try {
+      await window.api.exportToday(tasks, llmResult ? llmResult.html : null);
+      showToast('已导出到桌面', 'ok');
+    } catch (e) { showToast('导出失败: ' + e.message, 'err'); }
+  });
+
+  // Export week button (LLM-aware)
   document.getElementById('exportWeekBtn').addEventListener('click', async () => {
     document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
     const tasks = await window.api.getTasksInRange(currentWeek.start, currentWeek.end);
-    if (tasks.length === 0) {
-      const msg = document.createElement('div'); msg.className = 'export-toast'; msg.textContent = '本周暂无任务'; document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 2000); return;
-    }
+    if (tasks.length === 0) { showToast('本周暂无任务'); return; }
+    const dateLabel = `${currentWeek.start} ~ ${currentWeek.end}`;
+    const llmResult = hasLLM() ? await smartExport(tasks, llmSettings.weeklyTemplate, dateLabel, 'week') : null;
     try {
-      const path = await window.api.exportWeek(tasks);
-      const msg = document.createElement('div'); msg.className = 'export-toast export-toast-ok'; msg.textContent = '周报已导出到桌面'; document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 3000);
-    } catch (e) {
-      const msg = document.createElement('div'); msg.className = 'export-toast export-toast-err'; msg.textContent = '导出失败：' + e.message; document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 3000);
-    }
+      await window.api.exportWeek(tasks, llmResult ? llmResult.html : null);
+      showToast('周报已导出到桌面', 'ok');
+    } catch (e) { showToast('导出失败: ' + e.message, 'err'); }
   });
+
+  // ─── LLM Analysis Button ───
+  document.getElementById('llmAnalysisBtn').addEventListener('click', async () => {
+    const tasks = await window.api.getTasksInRange(currentWeek.start, currentWeek.end);
+    if (tasks.length === 0) { showToast('本周暂无任务'); return; }
+    if (!hasLLM()) { showToast('请先在 ⚙️ 中配置 LLM', 'err'); return; }
+
+    const resultEl = document.getElementById('llmAnalysisResult');
+    resultEl.style.display = 'block';
+    resultEl.innerHTML = '<p style="color:var(--accent)">🤖 AI 分析中...</p>';
+
+    // Gather data per day
+    const days = [...new Set(tasks.map(t => t.date))].sort();
+    let perDay = '';
+    days.forEach(d => {
+      const dayTasks = tasks.filter(t => t.date === d);
+      const done = dayTasks.filter(t => (t.progress??0)===100).length;
+      perDay += `\n${d}: ${dayTasks.length}项, 完成${done}项`;
+    });
+
+    // Find tasks with progress < 100% that span multiple dates
+    const allTasksFlat = await window.api.getTasksInRange(currentWeek.start, nextSunday());
+    const stuckMap = {};
+    tasks.forEach(t => {
+      if ((t.progress??0) < 100 && (t.progress??0) > 0) {
+        const key = t.title;
+        if (!stuckMap[key]) stuckMap[key] = [];
+        stuckMap[key].push({ date: t.date, progress: t.progress });
+      }
+    });
+    let stuckText = '';
+    Object.entries(stuckMap).forEach(([title, records]) => {
+      if (records.length > 1) {
+        stuckText += `\n- "${title}" 在 ${records.map(r=>r.date+'('+r.progress+'%)').join(', ')} 出现`;
+      }
+    });
+    if (!stuckText) stuckText = '\n无反复迁移的任务';
+
+    const userContent = `本周任务数据（${currentWeek.start} ~ ${currentWeek.end}）：\n${perDay}\n\n任务总数：${tasks.length}项\n\n## 需分析的内容：\n1. 哪天完成效率最高/最低？\n2. 哪些任务反复出现未完成，卡在哪里？\n${stuckText}\n\n请用HTML格式输出分析结果，使用微软雅黑字体，简洁清晰。`;
+
+    const r = await window.api.llmGenerate({
+      systemPrompt: '你是工作数据分析助手。根据提供的任务数据给出简洁的HTML分析报告。包含这两个板块：(1) 本周效率趋势，(2) 卡点任务分析。用中文，排版简洁。',
+      userContent,
+      opts: { temperature: 0.5 },
+    });
+    resultEl.innerHTML = r.ok ? r.text : '<p style="color:var(--danger)">分析失败: ' + r.error + '</p>';
+  });
+
+  function nextSunday() {
+    const d = new Date(currentWeek.end + 'T00:00:00');
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
 
   // Init data
   formatDateHeader(today);
