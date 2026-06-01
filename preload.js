@@ -8,6 +8,7 @@ contextBridge.exposeInMainWorld('api', {
   toggleTask: (id) => ipcRenderer.invoke('tasks:toggle', id),
   setProgress: (id, progress) => ipcRenderer.invoke('tasks:setProgress', id, progress),
   deleteTask: (id) => ipcRenderer.invoke('tasks:delete', id),
+  updateTask: (id, fields) => ipcRenderer.invoke('tasks:update', id, fields),
   migrateTasks: () => ipcRenderer.invoke('tasks:migrate'),
   getAllTaskDates: () => ipcRenderer.invoke('tasks:getAllDates'),
 
