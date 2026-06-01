@@ -1127,9 +1127,11 @@ body.has-bg .bg-btn {
 /* === LLM Status Dot === */
 .llm-status-dot {
   display: inline-block; width: 8px; height: 8px; border-radius: 50%;
-  margin-left: 6px; vertical-align: middle; transition: background 0.3s;
+  margin-left: 6px; vertical-align: middle; cursor: default;
+  background: #D0D0D0; border: 1px solid #C0C0C0;
+  transition: all 0.3s;
 }
-.llm-status-dot.online { background: #7C6FF7; box-shadow: 0 0 4px rgba(124,111,247,0.5); }
+.llm-status-dot.online { background: #7C6FF7; border-color: #6B5DE0; box-shadow: 0 0 4px rgba(124,111,247,0.5); }
 
 /* === LLM Settings Panel === */
 .llm-settings-modal {

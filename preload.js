@@ -12,6 +12,7 @@ contextBridge.exposeInMainWorld('api', {
   migrateTasks: () => ipcRenderer.invoke('tasks:migrate'),
   exportToday: (tasks, llmHtml) => ipcRenderer.invoke('export:today', JSON.stringify(tasks), llmHtml || null),
   exportWeek: (tasks, llmHtml) => ipcRenderer.invoke('export:week', JSON.stringify(tasks), llmHtml || null),
+  exportAnalysis: (html) => ipcRenderer.invoke('export:analysis', html),
   getAllTaskDates: () => ipcRenderer.invoke('tasks:getAllDates'),
 
   // Summaries

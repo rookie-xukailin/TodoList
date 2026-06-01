@@ -335,8 +335,9 @@ async function init() {
       sidebar.appendChild(dot);
     }
     dot.className = 'llm-status-dot' + (online ? ' online' : '');
-    dot.title = online ? 'LLM 已连接' : 'LLM 未连接';
+    dot.title = online ? '已连接 LLM' : '未连接 LLM';
   }
+  // Restore status from saved settings
   if (hasLLM()) updateLLMStatus(true); else updateLLMStatus(false);
 
   document.getElementById('settingsBtn').addEventListener('click', () => {
@@ -452,11 +453,18 @@ async function init() {
     const tasks = await window.api.getTasksByDate(today);
     if (tasks.length === 0) { showToast('今日暂无任务'); return; }
     const dateLabel = `${today} ${['日','一','二','三','四','五','六'][new Date().getDay()]}`;
-    const llmResult = hasLLM() ? await smartExport(tasks, llmSettings.dailyTemplate, dateLabel, 'today') : null;
-    try {
-      await window.api.exportToday(tasks, llmResult ? llmResult.html : null);
-      showToast('已导出到桌面', 'ok');
-    } catch (e) { showToast('导出失败: ' + e.message, 'err'); }
+    if (hasLLM() && llmSettings.dailyTemplate) {
+      showToast('AI 正在生成日报...', 'ok');
+      const llmResult = await smartExport(tasks, llmSettings.dailyTemplate, dateLabel, 'today');
+      if (llmResult && llmResult.html) {
+        const path = await window.api.exportToday(tasks, llmResult.html);
+        showToast('日报已生成到桌面', 'ok');
+      } else {
+        try { await window.api.exportToday(tasks); showToast('导出到桌面（未使用AI）', 'ok'); } catch(e) { showToast('导出失败: '+e.message, 'err'); }
+      }
+    } else {
+      try { await window.api.exportToday(tasks); showToast('已导出到桌面', 'ok'); } catch(e) { showToast('导出失败: '+e.message, 'err'); }
+    }
   });
 
   // Export week button (LLM-aware)
@@ -465,11 +473,18 @@ async function init() {
     const tasks = await window.api.getTasksInRange(currentWeek.start, currentWeek.end);
     if (tasks.length === 0) { showToast('本周暂无任务'); return; }
     const dateLabel = `${currentWeek.start} ~ ${currentWeek.end}`;
-    const llmResult = hasLLM() ? await smartExport(tasks, llmSettings.weeklyTemplate, dateLabel, 'week') : null;
-    try {
-      await window.api.exportWeek(tasks, llmResult ? llmResult.html : null);
-      showToast('周报已导出到桌面', 'ok');
-    } catch (e) { showToast('导出失败: ' + e.message, 'err'); }
+    if (hasLLM() && llmSettings.weeklyTemplate) {
+      showToast('AI 正在生成周报...', 'ok');
+      const llmResult = await smartExport(tasks, llmSettings.weeklyTemplate, dateLabel, 'week');
+      if (llmResult && llmResult.html) {
+        const path = await window.api.exportWeek(tasks, llmResult.html);
+        showToast('周报已生成到桌面', 'ok');
+      } else {
+        try { await window.api.exportWeek(tasks); showToast('导出到桌面（未使用AI）', 'ok'); } catch(e) { showToast('导出失败: '+e.message, 'err'); }
+      }
+    } else {
+      try { await window.api.exportWeek(tasks); showToast('周报已导出到桌面', 'ok'); } catch(e) { showToast('导出失败: '+e.message, 'err'); }
+    }
   });
 
   // ─── LLM Analysis Button ───
@@ -480,7 +495,7 @@ async function init() {
 
     const resultEl = document.getElementById('llmAnalysisResult');
     resultEl.style.display = 'block';
-    resultEl.innerHTML = '<p style="color:var(--accent)">🤖 AI 分析中...</p>';
+    resultEl.innerHTML = '<p style="color:var(--accent)">🤖 AI 分析中，预计 5-10 秒...</p>';
 
     // Gather data per day
     const days = [...new Set(tasks.map(t => t.date))].sort();
@@ -491,8 +506,7 @@ async function init() {
       perDay += `\n${d}: ${dayTasks.length}项, 完成${done}项`;
     });
 
-    // Find tasks with progress < 100% that span multiple dates
-    const allTasksFlat = await window.api.getTasksInRange(currentWeek.start, nextSunday());
+    // Find stuck tasks
     const stuckMap = {};
     tasks.forEach(t => {
       if ((t.progress??0) < 100 && (t.progress??0) > 0) {
@@ -504,19 +518,27 @@ async function init() {
     let stuckText = '';
     Object.entries(stuckMap).forEach(([title, records]) => {
       if (records.length > 1) {
-        stuckText += `\n- "${title}" 在 ${records.map(r=>r.date+'('+r.progress+'%)').join(', ')} 出现`;
+        stuckText += `\n- 「${title}」在 ${records.map(r=>r.date+'('+r.progress+'%)').join(', ')} 出现`;
       }
     });
-    if (!stuckText) stuckText = '\n无反复迁移的任务';
+    if (!stuckText) stuckText = '\n本周无反复迁移的任务';
 
-    const userContent = `本周任务数据（${currentWeek.start} ~ ${currentWeek.end}）：\n${perDay}\n\n任务总数：${tasks.length}项\n\n## 需分析的内容：\n1. 哪天完成效率最高/最低？\n2. 哪些任务反复出现未完成，卡在哪里？\n${stuckText}\n\n请用HTML格式输出分析结果，使用微软雅黑字体，简洁清晰。`;
+    const userContent = `本周数据（${currentWeek.start} ~ ${currentWeek.end}）：\n${perDay}\n\n任务总数：${tasks.length}项\n\n请分析：\n1. 哪天效率最高/最低？\n2. 哪些任务反复出现未完成？${stuckText}\n\n返回完整的HTML文件，使用微软雅黑字体，标题本周效率分析，包含两个板块：(1)效率趋势 (2)卡点任务分析。用中文，排版美观。`;
 
     const r = await window.api.llmGenerate({
-      systemPrompt: '你是工作数据分析助手。根据提供的任务数据给出简洁的HTML分析报告。包含这两个板块：(1) 本周效率趋势，(2) 卡点任务分析。用中文，排版简洁。',
+      systemPrompt: '你是工作数据分析助手。返回完整的<!DOCTYPE html>文件，包含两大板块分析，用微软雅黑、白色卡片背景、小清新绿色标题，简洁美观。',
       userContent,
       opts: { temperature: 0.5 },
     });
-    resultEl.innerHTML = r.ok ? r.text : '<p style="color:var(--danger)">分析失败: ' + r.error + '</p>';
+
+    if (r.ok) {
+      const html = extractHTML(r.text);
+      await window.api.exportAnalysis(html);
+      resultEl.innerHTML = '<p style="color:var(--accent)">✅ 分析报告已生成到桌面</p>';
+      showToast('分析报告已生成到桌面', 'ok');
+    } else {
+      resultEl.innerHTML = '<p style="color:var(--danger)">分析失败: ' + (r.error || '无响应') + '</p>';
+    }
   });
 
   function nextSunday() {

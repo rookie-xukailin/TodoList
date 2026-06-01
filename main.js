@@ -242,7 +242,17 @@ ${tasks.map((t,i) => section(t,i+1)).join('')}
   return filePath;
 });
 
-// IPC: export week report
+ipcMain.handle('export:analysis', (_e, html) => {
+  const now = new Date();
+  const weekStart = new Date(now);
+  const dayOfWeek = now.getDay();
+  weekStart.setDate(now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
+  const mondayStr = `${weekStart.getFullYear()}-${String(weekStart.getMonth()+1).padStart(2,'0')}-${String(weekStart.getDate()).padStart(2,'0')}`;
+  const filePath = require('path').join(require('os').homedir(), 'Desktop', `效率分析_${mondayStr}.html`);
+  require('fs').writeFileSync(filePath, html, 'utf-8');
+  return filePath;
+});
+
 ipcMain.handle('export:week', (_event, tasksJson, llmHtml) => {
   if (llmHtml) {
     const now = new Date();
