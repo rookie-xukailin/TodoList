@@ -4,9 +4,14 @@ const fs = require('fs');
 const Store = require('./src/store');
 
 // Report directory helper
+// Packaged: alongside TodoList.exe; Dev: project root
 function reportDir(type) {
-  const base = path.join(path.dirname(app.getPath('exe')), 'Report');
-  return path.join(base, type);
+  const base = app.isPackaged
+    ? path.join(path.dirname(app.getPath('exe')), 'Report')
+    : path.join(__dirname, 'Report');
+  const dir = path.join(base, type);
+  ensureDir(dir);
+  return dir;
 }
 function ensureDir(dir) { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); }
 
