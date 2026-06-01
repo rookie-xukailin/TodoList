@@ -276,11 +276,11 @@ describe('Task Logic', () => {
   describe('Export HTML generation', () => {
     function generateExportHTML(tasks, dateStr, weekday) {
       const esc = (s) => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;');
-      const section = (t) => {
+      const section = (t, i) => {
         const d = t.details ? JSON.parse(t.details) : {};
         const label = (k) => ({ completion:'完成情况', deliverables:'产出交付', issues:'遇到的问题', followUp:'后续跟进', notes:'自由备注' }[k] || k);
         const fields = ['completion','deliverables','issues','followUp','notes'];
-        let html = '<tr><td style="padding:16px 0 0 0;"><p style="font-size:15px;font-weight:bold;color:#2C3E2D;margin:0;">' + esc(t.title) + '</p>';
+        let html = '<tr><td style="padding:16px 0 0 0;"><p style="font-size:15px;font-weight:bold;color:#2C3E2D;margin:0;">任务' + (i+1) + '：' + esc(t.title) + '</p>';
         const hasAny = fields.some(k => d[k]);
         if (hasAny) {
           html += '<table style="margin-top:8px;border-collapse:collapse;">';
@@ -296,7 +296,7 @@ describe('Task Logic', () => {
       return '<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>今日进展 - ' + dateStr + '</title></head><body style="font-family:\'Microsoft YaHei\',\'PingFang SC\',sans-serif;background:#F5F9F5;padding:24px;color:#2C3E2D;">' +
         '<table style="max-width:640px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;width:100%;border-collapse:collapse;box-shadow:0 2px 8px rgba(0,0,0,0.06);">' +
         '<tr><td><h2 style="font-size:20px;font-weight:700;margin:0 0 4px 0;">今日进展</h2><p style="font-size:13px;color:#6B7D6C;margin:0 0 20px 0;">' + dateStr + ' ' + weekday + '</p></td></tr>' +
-        tasks.map(section).join('') +
+        tasks.map((t,i) => section(t,i)).join('') +
         '<tr><td style="padding-top:24px;border-top:1px solid #DDE8DC;margin-top:24px;"><p style="font-size:11px;color:#A0B0A1;margin:0;">由 TodoList 生成</p></td></tr></table></body></html>';
     }
 
@@ -314,7 +314,7 @@ describe('Task Logic', () => {
     test('task title in bold', () => {
       const tasks = [{ title: '写周报', details: '{}' }];
       const html = generateExportHTML(tasks, '2026-06-02', '星期二');
-      expect(html).toContain('写周报');
+      expect(html).toContain('任务1：写周报');
       expect(html).toContain('font-weight:bold');
     });
 
