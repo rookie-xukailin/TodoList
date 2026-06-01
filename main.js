@@ -118,7 +118,7 @@ function createWindow() {
     minWidth: 900,
     minHeight: 600,
     title: 'TodoList - 每日计划',
-    icon: path.join(__dirname, 'assets', 'app-icon.png'),
+    icon: path.join(__dirname, 'assets', 'app-icon-256.png'),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -133,11 +133,11 @@ function createWindow() {
   mainWindow.on('close', (event) => {
     if (!app.isQuitting) {
       event.preventDefault();
-      // Show toast via renderer before hiding
+      // Show toast first, THEN hide window after user can read it
       try { mainWindow.webContents.executeJavaScript(
-        "var t=document.createElement('div');t.className='tray-toast';t.textContent='已隐藏到系统托盘，双击图标可重新打开';document.body.appendChild(t);setTimeout(function(){t.style.opacity=0;setTimeout(function(){t.remove();},600)},3200);"
+        "var t=document.createElement('div');t.className='tray-toast';t.textContent='已隐藏到系统托盘，双击图标可重新打开';document.body.appendChild(t);setTimeout(function(){t.style.opacity=0;setTimeout(function(){t.remove();},600)},3500);"
       ); } catch {}
-      setTimeout(() => { mainWindow.hide(); }, 150);
+      setTimeout(() => { mainWindow.hide(); }, 2500);
     }
   });
 

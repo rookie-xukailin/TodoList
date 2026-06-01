@@ -15,7 +15,7 @@
   "build": {
     "appId": "com.rookie.todolist",
     "productName": "TodoList",
-    "icon": "assets/app-icon.png",
+    "icon": "assets/app-icon.ico",
     "directories": {
       "output": "dist"
     },
@@ -28,7 +28,7 @@
     ],
     "win": {
       "target": "nsis",
-      "signAndEditExecutable": false
+      "icon": "assets/app-icon.ico"
     },
     "nsis": {
       "oneClick": false,
@@ -39,7 +39,8 @@
   "devDependencies": {
     "electron": "^41.0.1",
     "electron-builder": "^26.8.1",
-    "jest": "^30.0.0"
+    "jest": "^30.0.0",
+    "sharp": "^0.34.5"
   },
   "jest": {
     "testEnvironment": "node",
