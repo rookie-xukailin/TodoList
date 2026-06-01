@@ -212,18 +212,18 @@ describe('Task Logic', () => {
     }
 
     function formatDetailForCopy(detailStr, title) {
-      if (!detailStr) return '📋 ' + title;
+      if (!detailStr) return title;
       const d = JSON.parse(detailStr);
       const fields = [
-        { key: 'completion', label: '📝 完成情况' },
-        { key: 'deliverables', label: '📦 产出交付' },
-        { key: 'issues', label: '🚧 遇到的问题' },
-        { key: 'followUp', label: '🔜 后续跟进' },
-        { key: 'notes', label: '💬 自由备注' },
+        { key: 'completion', label: '完成情况' },
+        { key: 'deliverables', label: '产出交付' },
+        { key: 'issues', label: '遇到的问题' },
+        { key: 'followUp', label: '后续跟进' },
+        { key: 'notes', label: '自由备注' },
       ];
-      let text = '📋 ' + title;
+      let text = title;
       fields.forEach(f => {
-        if (d[f.key]) text += '\n\n' + f.label + '\n' + d[f.key];
+        if (d[f.key]) text += '\n\n[' + f.label + ']\n' + d[f.key];
       });
       return text;
     }
@@ -238,30 +238,33 @@ describe('Task Logic', () => {
       expect(hasDetail(JSON.stringify({ completion: 'done' }))).toBe(true);
     });
 
-    test('copy format includes title and filled fields', () => {
+    test('copy format includes title and filled fields, no emoji', () => {
       const detail = JSON.stringify({ completion: '完成了', deliverables: '文档.docx' });
       const text = formatDetailForCopy(detail, '写周报');
-      expect(text).toContain('📋 写周报');
-      expect(text).toContain('📝 完成情况');
+      expect(text).toContain('写周报');
+      expect(text).toContain('[完成情况]');
       expect(text).toContain('完成了');
-      expect(text).toContain('📦 产出交付');
+      expect(text).toContain('[产出交付]');
       expect(text).toContain('文档.docx');
+      expect(text).not.toContain('📋');
+      expect(text).not.toContain('📝');
     });
 
     test('copy format skips empty fields', () => {
       const detail = JSON.stringify({ completion: 'done' });
       const text = formatDetailForCopy(detail, '任务');
-      expect(text).toContain('📝 完成情况');
-      expect(text).not.toContain('📦 产出交付');
+      expect(text).toContain('[完成情况]');
+      expect(text).not.toContain('[产出交付]');
     });
 
-    test('all five fields populated generates full report', () => {
+    test('all five fields populated generates full report, no emoji', () => {
       const detail = JSON.stringify({
         completion: 'A', deliverables: 'B', issues: 'C', followUp: 'D', notes: 'E',
       });
       const text = formatDetailForCopy(detail, '任务X');
-      expect(text).toContain('📝 完成情况');
-      expect(text).toContain('💬 自由备注');
+      expect(text).toContain('[完成情况]');
+      expect(text).toContain('[自由备注]');
+      expect(text).not.toMatch(/[\u{1F000}-\u{1FFFF}]/u);
       expect(text.split('\n').length).toBeGreaterThan(5);
     });
   });

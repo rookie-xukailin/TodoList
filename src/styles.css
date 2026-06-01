@@ -465,69 +465,55 @@ body.has-bg .bg-btn {
   color: var(--danger);
 }
 
-/* === Inline Edit === */
-.task-title .edit-inline {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex-wrap: wrap;
+/* === Edit Modal === */
+.edit-modal-overlay {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.4); z-index: 9999;
+  display: flex; align-items: center; justify-content: center;
+  animation: fadeIn 0.15s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+
+.edit-modal-card {
+  background: white; border-radius: var(--radius);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2); width: 380px; max-width: 90vw;
+  padding: 24px; display: flex; flex-direction: column; gap: 16px;
+  animation: modalSlide 0.2s ease;
+}
+@keyframes modalSlide { from { transform: translateY(-16px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+.edit-modal-title { font-size: 17px; font-weight: 700; color: var(--text-primary); }
+
+.edit-modal-body { display: flex; flex-direction: column; gap: 8px; }
+.edit-modal-label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+
+.edit-modal-input {
+  padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: 8px; font-size: 14px; font-family: var(--font);
+  color: var(--text-primary); outline: none;
+  transition: border-color 0.15s;
+}
+.edit-modal-input:focus { border-color: var(--accent); }
+
+.edit-modal-priority {
+  padding: 10px 12px; border: 1px solid var(--border);
+  border-radius: 8px; font-size: 14px; font-weight: 600;
+  font-family: var(--font); cursor: pointer; outline: none;
 }
 
-.edit-title-input {
-  padding: 4px 8px;
-  border: 1px solid var(--accent);
-  border-radius: 4px;
-  font-size: 14px;
-  outline: none;
-  min-width: 180px;
-  font-family: inherit;
+.edit-modal-footer { display: flex; justify-content: flex-end; gap: 10px; }
+.edit-modal-cancel {
+  padding: 8px 20px; border: 1px solid var(--border); background: white;
+  border-radius: 20px; cursor: pointer; font-size: 14px;
+  font-family: var(--font); color: var(--text-secondary); transition: all 0.15s;
 }
-
-.edit-title-input:focus {
-  border-color: #1976D2;
-  box-shadow: 0 0 0 2px rgba(25,118,210,0.15);
+.edit-modal-cancel:hover { background: #f0f0f0; }
+.edit-modal-save {
+  padding: 8px 24px; border: none; background: var(--accent);
+  color: white; border-radius: 20px; cursor: pointer; font-size: 14px;
+  font-family: var(--font); transition: all 0.15s;
 }
-
-.edit-priority-select {
-  padding: 4px 6px;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  font-size: 13px;
-  font-weight: 600;
-  cursor: pointer;
-  outline: none;
-  font-family: inherit;
-}
-
-.edit-save-btn {
-  padding: 4px 12px;
-  background: var(--accent);
-  color: #fff;
-  border: none;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 13px;
-  font-family: inherit;
-}
-
-.edit-save-btn:hover {
-  opacity: 0.85;
-}
-
-.edit-cancel-btn {
-  padding: 4px 10px;
-  background: #f0f0f0;
-  color: #666;
-  border: 1px solid #ddd;
-  border-radius: 4px;
-  cursor: pointer;
-  font-size: 13px;
-  font-family: inherit;
-}
-
-.edit-cancel-btn:hover {
-  background: #e0e0e0;
-}
+.edit-modal-save:hover { background: var(--accent-hover); }
 
 /* === Empty State === */
 .empty-state {

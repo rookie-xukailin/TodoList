@@ -100,7 +100,7 @@ class TaskManager {
             </div>
           </div>
           <div class="detail-actions">
-            <button class="detail-copy-btn" data-action="copy-detail">📋 复制详情</button>
+            <button class="detail-copy-btn" data-action="copy-detail">复制详情</button>
             <span class="detail-hint">所有字段均为选填</span>
           </div>
         </div>`;
@@ -152,39 +152,49 @@ class TaskManager {
   _startEdit(item, id) {
     if (!this.editable || this._editingId) return;
     this._editingId = id;
-    const titleEl = item.querySelector('.task-title');
     const task = this.tasks.find(t => t.id === id);
-    const oldTitle = task ? task.title : titleEl.textContent;
+    const oldTitle = task ? task.title : '';
     const oldPriority = (task && task.priority) ? task.priority.trim().toUpperCase() : 'P2';
 
-    titleEl.innerHTML = `
-      <div class="edit-inline">
-        <input class="edit-title-input" value="${this._escape(oldTitle)}" maxlength="100" />
-        <select class="edit-priority-select">
-          <option value="P0">P0</option>
-          <option value="P1">P1</option>
-          <option value="P2">P2</option>
-        </select>
-        <button class="edit-save-btn">保存</button>
-        <button class="edit-cancel-btn">取消</button>
+    // Create modal overlay
+    const modal = document.createElement('div');
+    modal.className = 'edit-modal-overlay';
+    modal.innerHTML = `
+      <div class="edit-modal-card">
+        <div class="edit-modal-title">编辑任务</div>
+        <div class="edit-modal-body">
+          <label class="edit-modal-label">任务名称</label>
+          <input class="edit-modal-input" value="${this._escape(oldTitle)}" maxlength="100" />
+          <label class="edit-modal-label">优先级</label>
+          <select class="edit-modal-priority">
+            <option value="P0">P0 - 最高</option>
+            <option value="P1">P1 - 重要</option>
+            <option value="P2">P2 - 普通</option>
+          </select>
+        </div>
+        <div class="edit-modal-footer">
+          <button class="edit-modal-cancel">取消</button>
+          <button class="edit-modal-save">保存</button>
+        </div>
       </div>`;
 
-    const input = titleEl.querySelector('.edit-title-input');
-    const selectEl = titleEl.querySelector('.edit-priority-select');
+    document.body.appendChild(modal);
+    const input = modal.querySelector('.edit-modal-input');
+    const selectEl = modal.querySelector('.edit-modal-priority');
     selectEl.value = ['P0','P1','P2'].includes(oldPriority) ? oldPriority : 'P2';
-    const saveBtn = titleEl.querySelector('.edit-save-btn');
-    const cancelBtn = titleEl.querySelector('.edit-cancel-btn');
+    const saveBtn = modal.querySelector('.edit-modal-save');
+    const cancelBtn = modal.querySelector('.edit-modal-cancel');
 
     input.focus();
     input.select();
 
-    const done = () => { this._editingId = null; };
+    const done = () => { if (modal.parentNode) modal.remove(); this._editingId = null; };
 
     const save = (e) => {
       if (e) e.stopPropagation();
       const newTitle = input.value.trim();
       const newPriority = selectEl.value;
-      if (!newTitle) return;
+      if (!newTitle) { done(); return; }
       done();
       window.api.updateTask(id, { title: newTitle, priority: newPriority }).then(() => {
         if (this.onDataChange) this.onDataChange();
@@ -195,17 +205,17 @@ class TaskManager {
     const cancel = (e) => {
       if (e) e.stopPropagation();
       done();
-      this.load(this.currentDate, this.editable, this.emptyMsg);
     };
 
     saveBtn.addEventListener('click', save);
     cancelBtn.addEventListener('click', cancel);
+    modal.addEventListener('click', (e) => {
+      if (e.target === modal) cancel();
+    });
     input.addEventListener('keydown', (e) => {
       if (e.key === 'Enter') { e.stopPropagation(); save(); }
       if (e.key === 'Escape') { e.stopPropagation(); cancel(); }
     });
-    // 防止下拉框点击冒泡触发父级事件
-    selectEl.addEventListener('mousedown', (e) => { e.stopPropagation(); });
   }
 
   _bindDragEvents() {
@@ -282,7 +292,7 @@ class TaskManager {
       });
     });
 
-    // Copy detail button
+    // Copy detail button (no emoji in output)
     this.container.querySelectorAll('[data-action="copy-detail"]').forEach(btn => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
@@ -290,18 +300,22 @@ class TaskManager {
         if (!card) return;
         const task = self.tasks.find(t => t.id === card.dataset.id);
         const title = task ? task.title : '';
+        const labelMap = {
+          completion: '完成情况', deliverables: '产出交付',
+          issues: '遇到的问题', followUp: '后续跟进', notes: '自由备注',
+        };
         const fields = card.querySelectorAll('.detail-field');
-        let text = '📋 ' + title + '\n';
+        let text = title;
         fields.forEach(f => {
-          const label = f.querySelector('label');
           const ta = f.querySelector('textarea');
-          if (ta && ta.value.trim()) {
-            text += '\n' + label.textContent.trim() + '\n' + ta.value.trim() + '\n';
+          const key = ta ? ta.dataset.field : null;
+          if (ta && ta.value.trim() && labelMap[key]) {
+            text += '\n\n[' + labelMap[key] + ']\n' + ta.value.trim();
           }
         });
-        navigator.clipboard.writeText(text.trim()).then(() => {
-          btn.textContent = '✅ 已复制';
-          setTimeout(() => { btn.textContent = '📋 复制详情'; }, 2000);
+        navigator.clipboard.writeText(text).then(() => {
+          btn.textContent = '已复制';
+          setTimeout(() => { btn.textContent = '复制详情'; }, 2000);
         });
       });
     });
