@@ -1108,7 +1108,7 @@ body.has-bg .bg-btn {
 .app-version {
   text-align: center;
   padding: 12px 0 0 0;
-  font-size: 10px;
+  font-size: 13px;
   color: var(--text-muted);
   opacity: 0.6;
 }
