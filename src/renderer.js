@@ -346,8 +346,10 @@ async function init() {
     llmModal.style.display = 'flex';
     document.getElementById('llmApiUrl').value = llmSettings.apiUrl || '';
     document.getElementById('llmApiKey').value = llmSettings.apiKey || '';
-    document.getElementById('llmDailyTemplate').value = llmSettings.dailyTemplate || '';
-    document.getElementById('llmWeeklyTemplate').value = llmSettings.weeklyTemplate || '';
+    const defaultDaily = '## 今日工作进展\n\n{{tasks}}\n\n## 风险与问题\n{{issues}}\n\n## 明日计划\n待定';
+    const defaultWeekly = '## 本周工作总结 ({{weekRange}})\n\n### 完成情况\n{{tasks}}\n\n### 数据统计\n{{stats}}\n\n### 下周计划\n待定';
+    document.getElementById('llmDailyTemplate').value = llmSettings.dailyTemplate || defaultDaily;
+    document.getElementById('llmWeeklyTemplate').value = llmSettings.weeklyTemplate || defaultWeekly;
   });
   document.getElementById('llmSettingsClose').addEventListener('click', () => { llmModal.style.display = 'none'; });
   document.getElementById('llmSettingsModal').querySelector('.llm-settings-overlay').addEventListener('click', () => { llmModal.style.display = 'none'; });
