@@ -405,7 +405,7 @@ async function init() {
     msg.className = 'export-toast' + (type === 'ok' ? ' export-toast-ok' : type === 'err' ? ' export-toast-err' : '');
     msg.textContent = text.charAt(0).toUpperCase() + text.slice(1);
     document.body.appendChild(msg);
-    setTimeout(() => { msg.style.opacity = 0; setTimeout(() => msg.remove(), 600); }, 2500);
+    setTimeout(() => { msg.style.opacity = 0; setTimeout(() => msg.remove(), 600); }, 3500);
   }
 
   function hasLLM() { return !!(llmSettings.apiUrl && llmSettings.apiKey); }
@@ -493,15 +493,15 @@ async function init() {
       const llmResult = await smartExport(tasks, llmSettings.dailyTemplate, dateLabel, 'today');
       if (llmResult && llmResult.html) {
         showProgress('正在保存...', 90);
-        const path = await window.api.exportToday(tasks, llmResult.html);
+        const filePath = await window.api.exportToday(tasks, llmResult.html);
         showProgress('完成', 100);
         setTimeout(hideProgress, 1500);
-        showToast('日报已保存到 Report/日报/', 'ok');
+        showToast('已保存至 ' + filePath, 'ok');
       } else {
-        try { await window.api.exportToday(tasks); hideProgress(); showToast('已导出（未使用AI）', 'ok'); } catch(e) { hideProgress(); showToast('导出失败: '+e.message,'err'); }
+        try { const filePath = await window.api.exportToday(tasks); hideProgress(); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { hideProgress(); showToast('导出失败: '+e.message,'err'); }
       }
     } else {
-      try { await window.api.exportToday(tasks); showToast('已导出到 Report/日报/', 'ok'); } catch(e) { showToast('导出失败: '+e.message,'err'); }
+      try { const filePath = await window.api.exportToday(tasks); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { showToast('导出失败: '+e.message,'err'); }
     }
   });
 
@@ -517,15 +517,15 @@ async function init() {
       const llmResult = await smartExport(tasks, llmSettings.weeklyTemplate, dateLabel, 'week');
       if (llmResult && llmResult.html) {
         showProgress('正在保存...', 90);
-        const path = await window.api.exportWeek(tasks, llmResult.html);
+        const filePath = await window.api.exportWeek(tasks, llmResult.html);
         showProgress('完成', 100);
         setTimeout(hideProgress, 1500);
-        showToast('周报已保存到 Report/周报/', 'ok');
+        showToast('已保存至 ' + filePath, 'ok');
       } else {
-        try { await window.api.exportWeek(tasks); hideProgress(); showToast('已导出（未使用AI）', 'ok'); } catch(e) { hideProgress(); showToast('导出失败: '+e.message,'err'); }
+        try { const filePath = await window.api.exportWeek(tasks); hideProgress(); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { hideProgress(); showToast('导出失败: '+e.message,'err'); }
       }
     } else {
-      try { await window.api.exportWeek(tasks); showToast('已导出到 Report/周报/', 'ok'); } catch(e) { showToast('导出失败: '+e.message,'err'); }
+      try { const filePath = await window.api.exportWeek(tasks); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { showToast('导出失败: '+e.message,'err'); }
     }
   });
 
@@ -559,10 +559,10 @@ async function init() {
     if (r.ok) {
       updateLLMStatus(true);
       showProgress('正在保存...', 90);
-      await window.api.exportAnalysis(extractHTML(r.text));
+      const filePath = await window.api.exportAnalysis(extractHTML(r.text));
       showProgress('完成', 100);
       setTimeout(hideProgress, 1500);
-      showToast('分析报告已保存到 Report/总结/', 'ok');
+      showToast('已保存至 ' + filePath, 'ok');
     } else {
       updateLLMStatus(false);
       hideProgress();
