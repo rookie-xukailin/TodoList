@@ -137,7 +137,7 @@ function createWindow() {
       try { mainWindow.webContents.executeJavaScript(
         "var t=document.createElement('div');t.className='tray-toast';t.textContent='已隐藏到系统托盘，双击图标可重新打开';document.body.appendChild(t);setTimeout(function(){t.style.opacity=0;setTimeout(function(){t.remove();},600)},3500);"
       ); } catch {}
-      setTimeout(() => { mainWindow.hide(); }, 2500);
+      setTimeout(() => { mainWindow.hide(); }, 700);
     }
   });
 
