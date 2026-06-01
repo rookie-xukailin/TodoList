@@ -274,6 +274,15 @@ ipcMain.handle('export:week', (_e, tasksJson, llmHtml) => {
 });
 
 // IPC: list report files for summary panel
+ipcMain.handle('report:open', (_e, type, name) => {
+  const typeMap = { '分析': '总结', '周报': '周报', '日报': '日报' };
+  const dir = typeMap[type] || type;
+  const filePath = path.join(reportDir(dir), name);
+  if (fs.existsSync(filePath)) {
+    require('electron').shell.openPath(filePath);
+  }
+});
+
 ipcMain.handle('report:list', () => {
   const result = { daily: [], weekly: [], analysis: [] };
   ['周报','日报','总结'].forEach(t => {

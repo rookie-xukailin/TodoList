@@ -1205,6 +1205,14 @@ body.has-bg .bg-btn {
   overflow-y: auto;
 }
 
+/* === Report File Links === */
+.report-file-item, .history-file {
+  cursor: pointer; color: var(--accent); padding: 6px 9px;
+  border-radius: 6px; font-size: 12px; transition: background 0.15s;
+  text-decoration: none;
+}
+.report-file-item:hover, .history-file:hover { background: var(--accent-light); }
+
 /* === Scrollbar === */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }

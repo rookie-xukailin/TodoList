@@ -83,7 +83,7 @@ class SummaryManager {
       html += '<hr class="summary-divider" style="margin:14px 0;">';
       html += '<div class="summary-section-title" style="margin-bottom:6px;">本周分析报告</div>';
       thisWeekAnalysis.slice(0, 3).forEach(f => {
-        html += `<div class="report-file-item">📄 ${this._escape(f)}</div>`;
+        html += `<div class="report-file-item" data-report="analysis|${this._escape(f)}">📄 ${this._escape(f)}</div>`;
       });
     } else if (!latest) {
       html += '<div class="no-summary">暂无工作总结<br><small>周五 16:00 自动生成或点击下方按钮</small></div>';
@@ -110,7 +110,7 @@ class SummaryManager {
         });
         // Show old report files
         allFiles.slice(0, 10).forEach(f => {
-          histHtml += `<div class="history-item history-file"><div class="history-week">[${f.type}] ${this._escape(f.name)}</div></div>`;
+          histHtml += `<div class="history-item history-file" data-report="${f.type}|${this._escape(f.name)}"><div class="history-week">[${f.type}] ${this._escape(f.name)}</div></div>`;
         });
       } else {
         histHtml = '<div class="no-summary">暂无更多历史记录</div>';
@@ -156,6 +156,22 @@ class SummaryManager {
         this.showingHistory = false;
         this.toggleHistoryBtn.textContent = '查看历史总结';
         this.render();
+      });
+    });
+
+    // Clickable report file links
+    this.contentContainer.querySelectorAll('.report-file-item[data-report]').forEach(item => {
+      item.addEventListener('click', () => {
+        const parts = item.dataset.report.split('|');
+        const type = parts[0], name = parts.slice(1).join('|');
+        window.api.openReport(type, name);
+      });
+    });
+    this.historyContainer.querySelectorAll('.history-file[data-report]').forEach(item => {
+      item.addEventListener('click', () => {
+        const parts = item.dataset.report.split('|');
+        const type = parts[0], name = parts.slice(1).join('|');
+        window.api.openReport(type, name);
       });
     });
   }
