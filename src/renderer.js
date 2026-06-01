@@ -321,21 +321,23 @@ async function init() {
   await window.api.migrateTasks();
 
   // ─── LLM Settings Panel ───
-  // Inject settings button dynamically (ensures it always appears)
-  const settingsBtn = document.getElementById('settingsBtn');
-  if (!settingsBtn) {
-    const btn = document.createElement('button');
-    btn.id = 'settingsBtn';
-    btn.className = 'settings-btn';
-    btn.title = 'LLM 设置';
-    btn.innerHTML = '⚙️ 配置模型';
-    btn.style.cssText = 'display:inline-block;padding:6px 14px;margin:10px 0 6px 0;border:2px solid var(--accent);background:var(--bg-card);border-radius:18px;cursor:pointer;font-size:13px;color:var(--accent);font-weight:700;font-family:var(--font);text-align:center;box-shadow:0 1px 4px rgba(126,203,118,0.3);';
-    const sidebar = document.querySelector('.sidebar-header');
-    if (sidebar) sidebar.appendChild(btn);
-  }
-
   const llmModal = document.getElementById('llmSettingsModal');
   let llmSettings = await window.api.llmGetSettings();
+
+  // ─── LLM Status Indicator ───
+  function updateLLMStatus(online) {
+    const sidebar = document.querySelector('.sidebar-header .app-title');
+    if (!sidebar) return;
+    let dot = sidebar.querySelector('.llm-status-dot');
+    if (!dot) {
+      dot = document.createElement('span');
+      dot.className = 'llm-status-dot';
+      sidebar.appendChild(dot);
+    }
+    dot.className = 'llm-status-dot' + (online ? ' online' : '');
+    dot.title = online ? 'LLM 已连接' : 'LLM 未连接';
+  }
+  if (hasLLM()) updateLLMStatus(true); else updateLLMStatus(false);
 
   document.getElementById('settingsBtn').addEventListener('click', () => {
     llmModal.style.display = 'flex';
@@ -360,13 +362,24 @@ async function init() {
 
   document.getElementById('llmTestBtn').addEventListener('click', async () => {
     const btn = document.getElementById('llmTestBtn');
+    const orig = btn.textContent;
     btn.textContent = '测试中...'; btn.disabled = true;
+    const timeout = setTimeout(() => { btn.textContent = orig; btn.disabled = false; showToast('连接超时(15s)', 'err'); }, 15000);
     const r = await window.api.llmTest(
       document.getElementById('llmApiUrl').value,
       document.getElementById('llmApiKey').value
     );
-    btn.textContent = '测试连接'; btn.disabled = false;
-    showToast(r.ok ? '连接成功' : '连接失败: ' + r.error, r.ok ? 'ok' : 'err');
+    clearTimeout(timeout);
+    btn.textContent = r.ok ? '✓ 已连接' : '✗ 失败';
+    btn.disabled = false;
+    setTimeout(() => { btn.textContent = orig; }, 2000);
+    if (r.ok) {
+      updateLLMStatus(true);
+      showToast('连接成功', 'ok');
+    } else {
+      updateLLMStatus(false);
+      showToast('连接失败: ' + (r.error || '未知错误'), 'err');
+    }
   });
 
   function showToast(text, type) {

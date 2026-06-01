@@ -398,7 +398,8 @@ ipcMain.handle('llm:getSettings', () => store.getLLMSettings());
 ipcMain.handle('llm:saveSettings', (_e, fields) => store.setLLMSettings(fields));
 
 ipcMain.handle('llm:test', async (_e, url, key) => {
-  return await LLM.testConnection(url, key);
+  const isAnthropic = (url || '').includes('/anthropic');
+  return await LLM.testConnection(url, key, isAnthropic);
 });
 
 ipcMain.handle('llm:generate', async (_e, options) => {

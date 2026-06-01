@@ -1,94 +1,94 @@
-// LLM client module (runs in main process)
-const { net } = require('electron');
+// LLM client module (runs in main process, uses Node.js http/https)
+const https = require('https');
+const http = require('http');
+const { URL } = require('url');
 
-/**
- * Call OpenAI-compatible chat API
- * @param {string} apiUrl - Base URL (e.g. https://api.openai.com/v1)
- * @param {string} apiKey
- * @param {string} systemPrompt
- * @param {string} userContent - The raw task data
- * @param {object} opts - model, temperature, etc
- * @returns {Promise<string>} - The LLM response text
- */
-async function chat(apiUrl, apiKey, systemPrompt, userContent, opts = {}) {
-  const base = apiUrl.replace(/\/+$/, '');
-  const url = base + '/chat/completions';
-
+function request(method, urlStr, headers, body, timeoutMs) {
   return new Promise((resolve, reject) => {
-    const body = JSON.stringify({
-      model: opts.model || 'gpt-4o-mini',
-      messages: [
-        { role: 'system', content: systemPrompt },
-        { role: 'user', content: userContent },
-      ],
-      temperature: opts.temperature ?? 0.3,
-      max_tokens: opts.maxTokens || 4096,
-    });
-
-    const request = net.request({
-      method: 'POST',
-      url,
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': `Bearer ${apiKey}`,
-      },
-    });
-
-    let data = '';
-    request.on('response', (response) => {
-      response.on('data', (chunk) => { data += chunk.toString(); });
-      response.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          if (json.error) return reject(new Error(json.error.message || 'LLM API error'));
-          const text = json.choices?.[0]?.message?.content || '';
-          resolve(text.trim());
-        } catch (e) {
-          reject(new Error('Failed to parse LLM response: ' + data.slice(0, 200)));
-        }
+    const u = new URL(urlStr);
+    const mod = u.protocol === 'https:' ? https : http;
+    const req = mod.request({
+      hostname: u.hostname, port: u.port, path: u.pathname + u.search,
+      method, headers, timeout: timeoutMs,
+    }, (res) => {
+      let data = '';
+      res.on('data', (c) => { data += c.toString(); });
+      res.on('end', () => {
+        try { resolve({ status: res.statusCode, body: JSON.parse(data) }); }
+        catch { resolve({ status: res.statusCode, body: data }); }
       });
-      response.on('error', reject);
+      res.on('error', reject);
     });
-    request.on('error', reject);
-    request.setTimeout(30000, () => { request.abort(); reject(new Error('LLM request timed out (30s)')); });
-    request.end(body);
+    req.on('error', reject);
+    req.on('timeout', () => { req.destroy(); reject(new Error('Request timed out')); });
+    if (body) req.end(body);
+    else req.end();
   });
 }
 
-/**
- * Test connection to LLM API
- */
-async function testConnection(apiUrl, apiKey) {
+async function chat(apiUrl, apiKey, systemPrompt, userContent, opts = {}) {
   const base = apiUrl.replace(/\/+$/, '');
-  const url = base + '/models';
+  const isAnthropic = base.includes('/anthropic') || base.includes('/v1/messages');
 
-  return new Promise((resolve) => {
-    const request = net.request({
-      method: 'GET',
-      url,
-      headers: {
-        'Authorization': `Bearer ${apiKey}`,
-      },
-    });
-    request.on('response', (response) => {
-      let data = '';
-      response.on('data', (chunk) => { data += chunk.toString(); });
-      response.on('end', () => {
-        try {
-          const json = JSON.parse(data);
-          if (json.error) return resolve({ ok: false, error: json.error.message });
-          resolve({ ok: true, modelCount: json.data?.length || 0 });
-        } catch {
-          // Some APIs return HTML on root; try /chat/completions with a ping
-          resolve({ ok: true, modelCount: -1 });
-        }
-      });
-      response.on('error', () => resolve({ ok: false, error: 'Connection failed' }));
-    });
-    request.on('error', (e) => resolve({ ok: false, error: e.message }));
-    request.setTimeout(10000, () => { request.abort(); resolve({ ok: false, error: 'Connection timed out' }); });
-    request.end();
-  });
+  if (isAnthropic) {
+    return chatAnthropic(base, apiKey, systemPrompt, userContent, opts);
+  }
+  return chatOpenAI(base, apiKey, systemPrompt, userContent, opts);
+}
+
+async function chatOpenAI(base, apiKey, systemPrompt, userContent, opts) {
+  const r = await request('POST', base + '/chat/completions', {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey}`,
+  }, JSON.stringify({
+    model: opts.model || 'gpt-4o-mini',
+    messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
+    temperature: opts.temperature ?? 0.3,
+    max_tokens: opts.maxTokens || 4096,
+  }), 30000);
+
+  if (r.body.error) throw new Error(r.body.error.message || 'API error');
+  return (r.body.choices?.[0]?.message?.content || '').trim();
+}
+
+async function chatAnthropic(base, apiKey, systemPrompt, userContent, opts) {
+  const r = await request('POST', base + '/messages', {
+    'Content-Type': 'application/json',
+    'Authorization': `Bearer ${apiKey}`,
+  }, JSON.stringify({
+    model: opts.model || 'deepseek-chat',
+    max_tokens: opts.maxTokens || 4096,
+    system: systemPrompt,
+    messages: [{ role: 'user', content: userContent }],
+    temperature: opts.temperature ?? 0.3,
+  }), 30000);
+
+  if (r.body.error) throw new Error(r.body.error.message || 'API error');
+  return (r.body.content?.[0]?.text || '').trim();
+}
+
+async function testConnection(apiUrl, apiKey, isAnthropic = false) {
+  const base = apiUrl.replace(/\/+$/, '');
+
+  if (isAnthropic) {
+    try {
+      const text = await chatAnthropic(base, apiKey, 'Reply exactly: OK', 'ping', { maxTokens: 10, temperature: 0 });
+      return { ok: true, text };
+    } catch (e) {
+      return { ok: false, error: e.message };
+    }
+  }
+
+  // OpenAI: try /models
+  try {
+    const r = await request('GET', base + '/models', {
+      'Authorization': `Bearer ${apiKey}`,
+    }, null, 15000);
+    if (r.body.error) return { ok: false, error: r.body.error.message };
+    return { ok: true, modelCount: r.body.data?.length || 0 };
+  } catch (e) {
+    return { ok: false, error: e.message };
+  }
 }
 
 module.exports = { chat, testConnection };
