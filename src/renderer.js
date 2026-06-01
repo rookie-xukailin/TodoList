@@ -563,6 +563,7 @@ async function init() {
       showProgress('完成', 100);
       setTimeout(hideProgress, 1500);
       showToast('已保存至 ' + filePath, 'ok');
+      await summaryMgr.refresh();
     } else {
       updateLLMStatus(false);
       hideProgress();
