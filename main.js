@@ -135,7 +135,7 @@ function createWindow() {
       event.preventDefault();
       // Show toast via renderer before hiding
       try { mainWindow.webContents.executeJavaScript(
-        "var t=document.createElement('div');t.className='tray-toast';t.textContent='已隐藏到系统托盘，双击图标可重新打开';document.body.appendChild(t);setTimeout(function(){t.style.opacity=0;setTimeout(function(){t.remove();},600)},2500);"
+        "var t=document.createElement('div');t.className='tray-toast';t.textContent='已隐藏到系统托盘，双击图标可重新打开';document.body.appendChild(t);setTimeout(function(){t.style.opacity=0;setTimeout(function(){t.remove();},600)},3200);"
       ); } catch {}
       setTimeout(() => { mainWindow.hide(); }, 150);
     }
