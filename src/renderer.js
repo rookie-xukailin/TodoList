@@ -349,6 +349,24 @@ async function init() {
     }
   });
 
+  // Export week report button
+  document.getElementById('exportWeekBtn').addEventListener('click', async () => {
+    document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
+    const tasks = await window.api.getTasksInRange(currentWeek.start, currentWeek.end);
+    if (tasks.length === 0) {
+      const msg = document.createElement('div'); msg.className = 'export-toast'; msg.textContent = '本周暂无任务'; document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 2000); return;
+    }
+    try {
+      const path = await window.api.exportWeek(tasks);
+      const msg = document.createElement('div'); msg.className = 'export-toast export-toast-ok'; msg.textContent = '周报已导出到桌面'; document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 3000);
+    } catch (e) {
+      const msg = document.createElement('div'); msg.className = 'export-toast export-toast-err'; msg.textContent = '导出失败：' + e.message; document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 3000);
+    }
+  });
+
   // Init data
   formatDateHeader(today);
   await refreshCalendarData();
