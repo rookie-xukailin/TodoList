@@ -8,7 +8,7 @@
     "test": "jest --runInBand --passWithNoTests",
     "build": "npm test && electron-builder --win --dir",
     "build:portable": "npm test && electron-builder --win",
-    "build:nsis": "npm test && electron-builder --win"
+    "build:nsis": "npm test && electron-builder --win --dir && node scripts/set-icon.js && electron-builder --win --prepackaged dist/win-unpacked"
   },
   "author": "rookie-xukailin",
   "license": "MIT",
@@ -28,7 +28,8 @@
     ],
     "win": {
       "target": "nsis",
-      "icon": "assets/app-icon.ico"
+      "icon": "assets/app-icon.ico",
+      "signAndEditExecutable": false
     },
     "nsis": {
       "oneClick": false,
