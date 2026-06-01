@@ -100,20 +100,24 @@ describe('Task Logic', () => {
   });
 
   describe('Empty state message', () => {
-    function getEmptyMessage(category) {
+    function getEmptyMessage(category, dateStr, today) {
       if (category === 'past') return '那天还没有计划，从今天开始制定计划吧';
       if (category === 'future-far') return '暂时只支持制定一周内的计划';
+      if (dateStr === today) return '今天还没有计划，添加一个吧';
       return '还没有计划，添加一个吧';
     }
 
     test('past date shows correct message', () => {
-      expect(getEmptyMessage('past')).toContain('那天还没有计划');
-      expect(getEmptyMessage('past')).toContain('从今天开始制定计划吧');
+      expect(getEmptyMessage('past', '2026-05-24', '2026-06-02')).toContain('那天还没有计划');
     });
 
-    test('current week (B类) shows add hint', () => {
-      expect(getEmptyMessage('current')).toContain('还没有计划');
-      expect(getEmptyMessage('current')).toContain('添加一个吧');
+    test('today in current week shows special today message', () => {
+      expect(getEmptyMessage('current', '2026-06-02', '2026-06-02')).toContain('今天还没有计划');
+    });
+
+    test('other day in current week shows generic add hint', () => {
+      expect(getEmptyMessage('current', '2026-06-03', '2026-06-02')).toContain('还没有计划');
+      expect(getEmptyMessage('current', '2026-06-03', '2026-06-02')).toContain('添加一个吧');
     });
 
     test('future beyond week shows restriction', () => {

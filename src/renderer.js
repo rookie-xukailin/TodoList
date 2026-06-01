@@ -72,6 +72,7 @@ async function init() {
     const cat = getDateCategory(dateStr);
     if (cat === 'past') return '那天还没有计划，从今天开始制定计划吧';
     if (cat === 'future-far') return '暂时只支持制定一周内的计划';
+    if (dateStr === today) return '今天还没有计划，添加一个吧';
     return '还没有计划，添加一个吧';
   }
 
