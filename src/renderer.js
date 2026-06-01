@@ -1,5 +1,8 @@
 // Main renderer - wires everything together
 
+// Global report opener (available before init)
+window._openReport = function(type, name) { window.api.openReport(type, name); };
+
 function todayLocalStr() {
   const d = new Date();
   const y = String(d.getFullYear()).padStart(4, '0');
@@ -23,9 +26,6 @@ async function init() {
   const toggleHistoryBtn = document.getElementById('toggleHistoryBtn');
 
   const today = todayLocalStr();
-
-  // Global: open report file
-  window._openReport = (type, name) => { window.api.openReport(type, name); };
 
   // Format date display
   function formatDateHeader(dateStr) {

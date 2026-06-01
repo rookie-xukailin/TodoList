@@ -94,23 +94,18 @@ class SummaryManager {
     // ── History list ──
     if (this.showingHistory) {
       this.historyContainer.classList.remove('hidden');
-      const allFiles = [
-        ...this.reportFiles.analysis.filter(f => !this._isCurrentWeek(f)).map(f => ({ type: '分析', name: f })),
-        ...this.reportFiles.weekly.map(f => ({ type: '周报', name: f })),
-        ...this.reportFiles.daily.map(f => ({ type: '日报', name: f })),
-      ];
+      // Only show old analysis reports (总结 folder), not daily/weekly
+      const oldAnalysis = this.reportFiles.analysis.filter(f => !this._isCurrentWeek(f));
       const oldSummaries = this.summaries.slice(thisWeekAnalysis.length > 0 || latest ? 1 : 0);
 
       let histHtml = '';
-      if (oldSummaries.length > 0 || allFiles.length > 0) {
-        // Show old auto-summaries
+      if (oldSummaries.length > 0 || oldAnalysis.length > 0) {
         oldSummaries.forEach(s => {
           let rate = '--'; try { rate = JSON.parse(s.content).completionRate + '%'; } catch {}
           histHtml += `<div class="history-item" data-summary-id="${s.id}"><div class="history-week">${this._formatWeek(s.weekStart, s.weekEnd)}</div><div class="history-rate">完成率: ${rate}</div></div>`;
         });
-        // Show old report files
-        allFiles.slice(0, 10).forEach(f => {
-          histHtml += `<div class="history-item history-file" onclick="window._openReport('${f.type}','${this._escape(f.name)}')"><div class="history-week">[${f.type}] ${this._escape(f.name)}</div></div>`;
+        oldAnalysis.slice(0, 10).forEach(f => {
+          histHtml += `<div class="history-item history-file" onclick="window._openReport('分析','${f}')"><div class="history-week">📄 ${f}</div></div>`;
         });
       } else {
         histHtml = '<div class="no-summary">暂无更多历史记录</div>';
