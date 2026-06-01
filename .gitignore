@@ -7,8 +7,7 @@ Thumbs.db
 *.jpg
 *.jpeg
 *.png
-!assets/icon.png
+!assets/app-icon.png
 *.ico
-!assets/icon.ico
 *.bmp
 *.webp

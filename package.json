@@ -15,7 +15,7 @@
   "build": {
     "appId": "com.rookie.todolist",
     "productName": "TodoList",
-    "icon": "assets/icon.ico",
+    "icon": "assets/app-icon.png",
     "directories": {
       "output": "dist"
     },
