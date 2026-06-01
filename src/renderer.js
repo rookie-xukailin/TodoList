@@ -319,6 +319,14 @@ async function init() {
   // Migrate yesterday's unfinished tasks
   await window.api.migrateTasks();
 
+  // Export today button
+  document.getElementById('exportTodayBtn').addEventListener('click', async () => {
+    const tasks = await window.api.getTasksByDate(today);
+    if (tasks.length === 0) { alert('今日暂无任务'); return; }
+    const path = await window.api.exportToday(tasks);
+    alert('已导出到桌面：' + path);
+  });
+
   // Init data
   formatDateHeader(today);
   await refreshCalendarData();

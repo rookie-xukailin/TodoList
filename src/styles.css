@@ -293,7 +293,25 @@ body.has-bg .bg-btn {
 
 .main-header {
   margin-bottom: 24px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
 }
+
+.export-today-btn {
+  padding: 6px 16px;
+  border: 1px solid var(--accent);
+  background: var(--bg-card);
+  border-radius: 18px;
+  cursor: pointer;
+  font-size: 12px; font-family: var(--font);
+  color: var(--accent); font-weight: 600;
+  transition: all 0.15s;
+  white-space: nowrap;
+  margin-left: 12px;
+}
+.export-today-btn:hover { background: var(--accent); color: white; }
 
 .date-display {
   display: flex;
