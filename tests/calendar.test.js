@@ -124,4 +124,76 @@ describe('Calendar Logic', () => {
       expect(navigateMonth(2026, 5, -1)).toEqual({ year: 2026, month: 4 });
     });
   });
+
+  // ─── 补充覆盖 #1: 跨月/跨年边界 ───
+  describe('Cross-month and cross-year boundary', () => {
+    // 模拟 calendar.js render() 中 toLocalDateStr 的调用方式
+    function toLocalDateStr(year, month, day) {
+      if (month < 0) { year--; month += 12; }
+      if (month > 11) { year++; month -= 12; }
+      const y = String(year).padStart(4, '0');
+      const m = String(month + 1).padStart(2, '0');
+      const d = String(day).padStart(2, '0');
+      return `${y}-${m}-${d}`;
+    }
+
+    test('December 2026 last days → next year Jan cells', () => {
+      // 2026年12月: firstDay=2(Tue), 31 days, totalCells=35
+      // 最后3个格子是 2027-01-01,02,03
+      expect(toLocalDateStr(2026, 12, 1)).toBe('2027-01-01');
+      expect(toLocalDateStr(2026, 12, 3)).toBe('2027-01-03');
+    });
+
+    test('January 2026 first days → prev year Dec cells', () => {
+      // 2026年1月: firstDay=4(Thu), prev month = 2025-12
+      // 前4个格子是 2025-12-28,29,30,31
+      expect(toLocalDateStr(2025, 11, 28)).toBe('2025-12-28');
+      expect(toLocalDateStr(2025, 11, 31)).toBe('2025-12-31');
+    });
+
+    test('Feb 2025 last day (28 days) generates correct date', () => {
+      expect(toLocalDateStr(2025, 1, 28)).toBe('2025-02-28');
+    });
+
+    test('Feb 2025 followed by March cells correct', () => {
+      // 2025年2月: firstDay=6(Sat), 28 days, totalCells=35
+      // March 1st cells: year=2025, month=2(March)
+      expect(toLocalDateStr(2025, 2, 1)).toBe('2025-03-01');
+      expect(toLocalDateStr(2025, 2, 3)).toBe('2025-03-03');
+    });
+  });
+
+  // ─── 补充覆盖 #4: 闰年 2 月 ───
+  describe('Leap year February', () => {
+    function getDaysInMonth(year, month) {
+      return new Date(year, month + 1, 0).getDate();
+    }
+
+    function getFirstDayOfMonth(year, month) {
+      return new Date(year, month, 1).getDay();
+    }
+
+    function getTotalCalendarCells(year, month) {
+      const firstDay = new Date(year, month, 1).getDay();
+      const days = new Date(year, month + 1, 0).getDate();
+      return Math.ceil((firstDay + days) / 7) * 7;
+    }
+
+    test('2024-02 (leap year) has 29 days', () => {
+      expect(getDaysInMonth(2024, 1)).toBe(29);
+    });
+
+    test('2025-02 (non-leap) has 28 days', () => {
+      expect(getDaysInMonth(2025, 1)).toBe(28);
+    });
+
+    test('2024-02-01 is Thursday (4)', () => {
+      expect(getFirstDayOfMonth(2024, 1)).toBe(4);
+    });
+
+    test('2024-02 calendar grid has 35 cells', () => {
+      // firstDay=4(Thu) + 29 days = 33, ceil(33/7)=5, 5*7=35
+      expect(getTotalCalendarCells(2024, 1)).toBe(35);
+    });
+  });
 });

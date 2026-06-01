@@ -37,7 +37,7 @@ async function loadTasks() {
         <span class="mini-prio ${prio}">${prio}</span>
         <div class="mini-task-check">${pct === 100 ? '✓' : ''}</div>
         <span class="mini-task-text">${esc(t.title)}</span>
-        <span class="mini-progress-text">${pct}%</span>
+        <span class="mini-progress-text" style="color:${color}">${pct}%</span>
       </div>`;
       })
       .join('');
@@ -116,8 +116,17 @@ document.addEventListener('mouseup', async (e) => {
 });
 
 // Init
+let _miniInterval = null;
 (async () => {
   await initBounds();
   await loadTasks();
-  setInterval(loadTasks, 10000);
+  _miniInterval = setInterval(loadTasks, 10000);
 })();
+
+// Expose for main process to force-refresh
+window._refreshTasks = loadTasks;
+
+// Cleanup on page unload
+window.addEventListener('beforeunload', () => {
+  if (_miniInterval) clearInterval(_miniInterval);
+});

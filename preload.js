@@ -10,6 +10,8 @@ contextBridge.exposeInMainWorld('api', {
   deleteTask: (id) => ipcRenderer.invoke('tasks:delete', id),
   updateTask: (id, fields) => ipcRenderer.invoke('tasks:update', id, fields),
   migrateTasks: () => ipcRenderer.invoke('tasks:migrate'),
+  exportToday: (tasks) => ipcRenderer.invoke('export:today', JSON.stringify(tasks)),
+  exportWeek: (tasks) => ipcRenderer.invoke('export:week', JSON.stringify(tasks)),
   getAllTaskDates: () => ipcRenderer.invoke('tasks:getAllDates'),
 
   // Summaries

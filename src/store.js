@@ -63,6 +63,7 @@ class Store {
       title: task.title,
       priority: task.priority || 'P2',
       progress: task.progress ?? 0,
+      details: task.details || null,
       createdAt: new Date().toISOString(),
     };
     this.data.tasks.push(newTask);
@@ -73,7 +74,8 @@ class Store {
   setProgress(id, progress) {
     const task = this.data.tasks.find((t) => t.id === id);
     if (task) {
-      task.progress = Math.max(0, Math.min(100, Math.round(progress)));
+      const val = Math.round(Number(progress) || 0);
+      task.progress = Math.max(0, Math.min(100, val));
       this._save();
     }
     return task || null;
@@ -125,6 +127,7 @@ class Store {
     if (task) {
       if (fields.title !== undefined) task.title = fields.title;
       if (fields.priority !== undefined) task.priority = fields.priority;
+      if (fields.details !== undefined) task.details = fields.details;
       this._save();
     }
     return task || null;

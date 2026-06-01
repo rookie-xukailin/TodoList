@@ -95,18 +95,23 @@ class SummaryManager {
   }
 
   _bindEvents() {
+    // Static button bind once
+    if (!this._staticBound) {
+      this._staticBound = true;
+      this.toggleHistoryBtn.addEventListener('click', () => {
+        this.showingHistory = !this.showingHistory;
+        this.toggleHistoryBtn.textContent = this.showingHistory ? '隐藏历史总结' : '查看历史总结';
+        this.render();
+      });
+    }
+
+    // Dynamic content bindings (replaced by innerHTML each render)
     this.contentContainer.querySelectorAll('[data-action="hide"]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         await window.api.hideSummary(btn.dataset.id);
         this.summaries = await window.api.getSummaries();
         this.render();
       });
-    });
-
-    this.toggleHistoryBtn.addEventListener('click', () => {
-      this.showingHistory = !this.showingHistory;
-      this.toggleHistoryBtn.textContent = this.showingHistory ? '隐藏历史总结' : '查看历史总结';
-      this.render();
     });
 
     this.historyContainer.querySelectorAll('.history-item').forEach((item) => {

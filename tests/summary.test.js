@@ -17,12 +17,13 @@ describe('Summary Logic', () => {
   describe('Summary content generation', () => {
     function generateSummaryContent(tasks, weekStart, weekEnd) {
       const weekTasks = tasks.filter((t) => t.date >= weekStart && t.date <= weekEnd);
-      const completed = weekTasks.filter((t) => t.completed).length;
+      // Real code uses (t.progress ?? 0) === 100, mimic that here
+      const completed = weekTasks.filter((t) => (t.progress ?? (t.completed ? 100 : 0)) === 100).length;
       const total = weekTasks.length;
       const completionRate = total > 0 ? Math.round((completed / total) * 100) : 0;
 
-      const completedTasks = weekTasks.filter((t) => t.completed).map((t) => t.title);
-      const pendingTasks = weekTasks.filter((t) => !t.completed).map((t) => t.title);
+      const completedTasks = weekTasks.filter((t) => (t.progress ?? (t.completed ? 100 : 0)) === 100).map((t) => t.title);
+      const pendingTasks = weekTasks.filter((t) => (t.progress ?? (t.completed ? 100 : 0)) < 100).map((t) => t.title);
 
       return {
         completedCount: completed,
@@ -34,12 +35,12 @@ describe('Summary Logic', () => {
     }
 
     const sampleTasks = [
-      { id: '1', date: '2026-05-25', title: '完成报告', completed: true },
-      { id: '2', date: '2026-05-26', title: '买菜', completed: true },
-      { id: '3', date: '2026-05-27', title: '健身', completed: false },
-      { id: '4', date: '2026-05-28', title: '学习英语', completed: true },
-      { id: '5', date: '2026-05-29', title: '写周报', completed: false },
-      { id: '6', date: '2026-06-01', title: '下月任务', completed: false },
+      { id: '1', date: '2026-05-25', title: '完成报告', progress: 100 },
+      { id: '2', date: '2026-05-26', title: '买菜', progress: 100 },
+      { id: '3', date: '2026-05-27', title: '健身', progress: 80 },
+      { id: '4', date: '2026-05-28', title: '学习英语', progress: 100 },
+      { id: '5', date: '2026-05-29', title: '写周报', progress: 40 },
+      { id: '6', date: '2026-06-01', title: '下月任务', progress: 0 },
     ];
 
     test('generates correct summary for a week', () => {
@@ -60,11 +61,43 @@ describe('Summary Logic', () => {
 
     test('100% completion rate', () => {
       const tasks = [
-        { id: '1', date: '2026-05-25', title: 'A', completed: true },
-        { id: '2', date: '2026-05-26', title: 'B', completed: true },
+        { id: '1', date: '2026-05-25', title: 'A', progress: 100 },
+        { id: '2', date: '2026-05-26', title: 'B', progress: 100 },
       ];
       const summary = generateSummaryContent(tasks, '2026-05-25', '2026-05-31');
       expect(summary.completionRate).toBe(100);
+    });
+
+    // ─── 补充覆盖 #2: progress 混用 ───
+    test('progress 80% should NOT count as completed', () => {
+      const tasks = [
+        { id: '1', date: '2026-05-25', title: '进行中', progress: 80 },
+      ];
+      const summary = generateSummaryContent(tasks, '2026-05-25', '2026-05-31');
+      expect(summary.completedCount).toBe(0);
+      expect(summary.pendingTasks).toContain('进行中');
+    });
+
+    test('progress 0% counts as pending', () => {
+      const tasks = [
+        { id: '1', date: '2026-05-25', title: '未开始', progress: 0 },
+        { id: '2', date: '2026-05-25', title: '已完成', progress: 100 },
+      ];
+      const summary = generateSummaryContent(tasks, '2026-05-25', '2026-05-31');
+      expect(summary.completedCount).toBe(1);
+      expect(summary.pendingTasks).toEqual(['未开始']);
+    });
+
+    test('old completed:true data falls back correctly', () => {
+      // Legacy task without progress field
+      const tasks = [
+        { id: '1', date: '2026-05-25', title: '旧已完成', completed: true },
+        { id: '2', date: '2026-05-25', title: '旧未完成', completed: false },
+      ];
+      const summary = generateSummaryContent(tasks, '2026-05-25', '2026-05-31');
+      expect(summary.completedCount).toBe(1);
+      expect(summary.completedTasks).toEqual(['旧已完成']);
+      expect(summary.pendingTasks).toEqual(['旧未完成']);
     });
   });
 

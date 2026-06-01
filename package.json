@@ -5,16 +5,17 @@
   "main": "main.js",
   "scripts": {
     "start": "electron .",
-    "test": "jest --passWithNoTests",
+    "test": "jest --runInBand --passWithNoTests",
     "build": "npm test && electron-builder --win --dir",
     "build:portable": "npm test && electron-builder --win",
-    "build:commit": "npm test && git add -A && git commit -m \"build: auto commit after passing tests\" || true"
+    "build:nsis": "npm test && electron-builder --win --dir && node scripts/set-icon.js && electron-builder --win --prepackaged dist/win-unpacked"
   },
   "author": "rookie-xukailin",
   "license": "MIT",
   "build": {
     "appId": "com.rookie.todolist",
     "productName": "TodoList",
+    "icon": "assets/app-icon.ico",
     "directories": {
       "output": "dist"
     },
@@ -26,22 +27,21 @@
       "package.json"
     ],
     "win": {
-      "target": [
-        {
-          "target": "portable",
-          "arch": ["x64"]
-        }
-      ],
+      "target": "nsis",
+      "icon": "assets/app-icon.ico",
       "signAndEditExecutable": false
     },
-    "portable": {
-      "artifactName": "TodoList-v${version}-portable.exe"
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "artifactName": "TodoList-Setup-v${version}.exe"
     }
   },
   "devDependencies": {
     "electron": "^41.0.1",
     "electron-builder": "^26.8.1",
-    "jest": "^30.0.0"
+    "jest": "^30.0.0",
+    "sharp": "^0.34.5"
   },
   "jest": {
     "testEnvironment": "node",

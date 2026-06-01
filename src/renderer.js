@@ -71,7 +71,8 @@ async function init() {
   function getEmptyMessage(dateStr) {
     const cat = getDateCategory(dateStr);
     if (cat === 'past') return '那天还没有计划，从今天开始制定计划吧';
-    if (cat === 'future-far') return '暂时只支持制定一周内的计划';
+    if (cat === 'future-far') return '暂时只支持本周的计划';
+    if (dateStr === today) return '今天还没有计划，添加一个吧';
     return '还没有计划，添加一个吧';
   }
 
@@ -106,7 +107,7 @@ async function init() {
     const statusMap = {};
     for (const date of dates) {
       const tasks = await window.api.getTasksByDate(date);
-      const completed = tasks.filter((t) => t.completed).length;
+      const completed = tasks.filter((t) => (t.progress ?? (t.completed ? 100 : 0)) === 100).length;
       const total = tasks.length;
       if (total === 0) {
         statusMap[date] = 'dot-none';
@@ -318,6 +319,53 @@ async function init() {
 
   // Migrate yesterday's unfinished tasks
   await window.api.migrateTasks();
+
+  // Export today button
+  document.getElementById('exportTodayBtn').addEventListener('click', async () => {
+    // Clean up any leftover edit overlays
+    document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
+    const tasks = await window.api.getTasksByDate(today);
+    if (tasks.length === 0) {
+      const msg = document.createElement('div');
+      msg.className = 'export-toast';
+      msg.textContent = '今日暂无任务';
+      document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 2000);
+      return;
+    }
+    try {
+      const path = await window.api.exportToday(tasks);
+      const msg = document.createElement('div');
+      msg.className = 'export-toast export-toast-ok';
+      msg.textContent = '已导出到桌面';
+      document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 3000);
+    } catch (e) {
+      const msg = document.createElement('div');
+      msg.className = 'export-toast export-toast-err';
+      msg.textContent = '导出失败：' + e.message;
+      document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 3000);
+    }
+  });
+
+  // Export week report button
+  document.getElementById('exportWeekBtn').addEventListener('click', async () => {
+    document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
+    const tasks = await window.api.getTasksInRange(currentWeek.start, currentWeek.end);
+    if (tasks.length === 0) {
+      const msg = document.createElement('div'); msg.className = 'export-toast'; msg.textContent = '本周暂无任务'; document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 2000); return;
+    }
+    try {
+      const path = await window.api.exportWeek(tasks);
+      const msg = document.createElement('div'); msg.className = 'export-toast export-toast-ok'; msg.textContent = '周报已导出到桌面'; document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 3000);
+    } catch (e) {
+      const msg = document.createElement('div'); msg.className = 'export-toast export-toast-err'; msg.textContent = '导出失败：' + e.message; document.body.appendChild(msg);
+      setTimeout(() => msg.remove(), 3000);
+    }
+  });
 
   // Init data
   formatDateHeader(today);

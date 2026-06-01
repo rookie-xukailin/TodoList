@@ -73,6 +73,32 @@ describe('Store', () => {
       expect(store.getTasksByDate('2026-05-31')[0].progress).toBe(0);
     });
 
+    // ─── 补充覆盖 #3: setProgress 非法输入 ───
+    test('setProgress(NaN) clamps to 0', () => {
+      const task = store.addTask({ date: '2026-05-31', title: 'NaN测试' });
+      store.setProgress(task.id, NaN);
+      expect(store.getTasksByDate('2026-05-31')[0].progress).toBe(0);
+    });
+
+    test('setProgress(string "60") parsed to 60', () => {
+      const task = store.addTask({ date: '2026-05-31', title: '字符串测试' });
+      store.setProgress(task.id, '60');
+      // Math.round("60") = 60 in JS
+      expect(store.getTasksByDate('2026-05-31')[0].progress).toBe(60);
+    });
+
+    test('setProgress(null) clamps to 0', () => {
+      const task = store.addTask({ date: '2026-05-31', title: 'null测试' });
+      store.setProgress(task.id, null);
+      expect(store.getTasksByDate('2026-05-31')[0].progress).toBe(0);
+    });
+
+    test('setProgress(undefined) clamps to 0', () => {
+      const task = store.addTask({ date: '2026-05-31', title: 'undefined测试' });
+      store.setProgress(task.id, undefined);
+      expect(store.getTasksByDate('2026-05-31')[0].progress).toBe(0);
+    });
+
     test('should delete a task', () => {
       const task = store.addTask({ date: '2026-05-31', title: '待删除' });
       expect(store.deleteTask(task.id)).toBe(true);
@@ -291,6 +317,104 @@ describe('Store', () => {
         expect(migrated.priority).toBe('P0');
         expect(migrated.progress).toBe(75);
       }
+    });
+  });
+
+  // ─── 补充覆盖 #5: 大任务量 1000+ ───
+  describe('Large task volume', () => {
+    test('getAllTaskDates with 1000 tasks returns correct unique dates', () => {
+      for (let i = 0; i < 500; i++) {
+        store.addTask({ date: '2026-05-31', title: 'task-' + i });
+        store.addTask({ date: '2026-06-01', title: 'task-' + i });
+      }
+      const dates = store.getAllTaskDates().sort();
+      expect(dates).toEqual(['2026-05-31', '2026-06-01']);
+    });
+
+    test('getTasksByDate with 1000 tasks sorted by priority+createdAt', () => {
+      const priorities = ['P0', 'P1', 'P2'];
+      for (let i = 0; i < 1000; i++) {
+        store.addTask({
+          date: '2026-06-02',
+          title: 'bulk-' + i,
+          priority: priorities[i % 3],
+        });
+      }
+      const tasks = store.getTasksByDate('2026-06-02');
+      expect(tasks.length).toBe(1000);
+      // Verify sort order: all P0 before P1 before P2
+      const firstP1 = tasks.findIndex(t => t.priority === 'P1');
+      const firstP2 = tasks.findIndex(t => t.priority === 'P2');
+      expect(firstP1).toBeGreaterThan(0);
+      expect(firstP2).toBeGreaterThan(firstP1);
+      // All P0 should have no P1 or P2 before them
+      for (let i = 0; i < firstP1; i++) {
+        expect(tasks[i].priority).toBe('P0');
+      }
+    });
+
+    test('sorting 1000 tasks completes under 50ms', () => {
+      for (let i = 0; i < 1000; i++) {
+        store.addTask({
+          date: '2026-06-03',
+          title: 'perf-' + i,
+          priority: ['P0', 'P1', 'P2'][i % 3],
+        });
+      }
+      const start = Date.now();
+      const tasks = store.getTasksByDate('2026-06-03');
+      const elapsed = Date.now() - start;
+      expect(tasks.length).toBe(1000);
+      expect(elapsed).toBeLessThan(50);
+    });
+  });
+
+  describe('Task details', () => {
+    test('should add task with details', () => {
+      const task = store.addTask({
+        date: '2026-06-01', title: '带详情的任务',
+        details: JSON.stringify({ completion: '已完成', notes: '备注' }),
+      });
+      expect(task.details).toBe('{"completion":"已完成","notes":"备注"}');
+    });
+
+    test('should add task without details (null)', () => {
+      const task = store.addTask({ date: '2026-06-01', title: '无详情' });
+      expect(task.details).toBeNull();
+    });
+
+    test('should update task details via updateTask', () => {
+      const task = store.addTask({ date: '2026-06-01', title: '更新测试' });
+      store.updateTask(task.id, { details: JSON.stringify({ completion: '搞定了' }) });
+      const t = store.getTasksByDate('2026-06-01')[0];
+      expect(t.details).toBe('{"completion":"搞定了"}');
+    });
+
+    test('should update title and details together', () => {
+      const task = store.addTask({ date: '2026-06-01', title: '旧标题' });
+      store.updateTask(task.id, {
+        title: '新标题',
+        details: JSON.stringify({ completion: '完成', issues: '无' }),
+      });
+      const t = store.getTasksByDate('2026-06-01')[0];
+      expect(t.title).toBe('新标题');
+      expect(t.details).toBe('{"completion":"完成","issues":"无"}');
+    });
+
+    test('should update title without affecting details', () => {
+      const task = store.addTask({
+        date: '2026-06-01', title: '原标题',
+        details: JSON.stringify({ deliverable: '文档' }),
+      });
+      store.updateTask(task.id, { title: '新标题' });
+      const t = store.getTasksByDate('2026-06-01')[0];
+      expect(t.title).toBe('新标题');
+      expect(t.details).toBe('{"deliverable":"文档"}');
+    });
+
+    test('should handle empty details string (coerced to null)', () => {
+      const task = store.addTask({ date: '2026-06-01', title: 'T', details: '' });
+      expect(task.details).toBeNull();
     });
   });
 });
