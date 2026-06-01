@@ -24,6 +24,9 @@ async function init() {
 
   const today = todayLocalStr();
 
+  // Global: open report file
+  window._openReport = (type, name) => { window.api.openReport(type, name); };
+
   // Format date display
   function formatDateHeader(dateStr) {
     const parts = dateStr.split('-');
