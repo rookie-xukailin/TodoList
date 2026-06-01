@@ -112,9 +112,10 @@ class SummaryManager {
   _bindEvents() {
     if (!this._staticBound) {
       this._staticBound = true;
-      this.toggleHistoryBtn.addEventListener('click', () => {
+      this.toggleHistoryBtn.addEventListener('click', async () => {
         this.showingHistory = !this.showingHistory;
         this.toggleHistoryBtn.textContent = this.showingHistory ? '隐藏历史' : '查看历史总结';
+        await this._loadReports();
         this.render();
       });
     }

@@ -3,12 +3,12 @@ const path = require('path');
 const fs = require('fs');
 const Store = require('./src/store');
 
-// Report directory helper
+// Report directory helper — uses process.execPath (works in both dev and packaged)
 function reportDir(type) {
-  const exeDir = path.dirname(app.getPath('exe'));
-  const isDev = exeDir.includes('node_modules');
-  const base = isDev ? path.join(process.cwd(), 'Report') : path.join(exeDir, 'Report');
-  const dir = path.join(base, type);
+  const p = path.dirname(process.execPath);
+  const isDev = p.includes('node_modules');
+  const base = isDev ? __dirname : p;
+  const dir = path.join(base, 'Report', type);
   ensureDir(dir);
   return dir;
 }
