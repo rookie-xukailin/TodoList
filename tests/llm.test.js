@@ -165,4 +165,152 @@ describe('LLM Integration', () => {
       expect(hasLLM({ apiUrl: 'https://x.com', apiKey: 'sk-123' })).toBe(true);
     });
   });
+
+  describe('Report file URL parsing', () => {
+    function parseReportClick(attrValue) {
+      const parts = attrValue.split('|');
+      return { type: parts[0], name: parts.slice(1).join('|') };
+    }
+
+    test('parses analysis report click', () => {
+      const r = parseReportClick('分析|效率分析_2026-06-01.html');
+      expect(r.type).toBe('分析');
+      expect(r.name).toBe('效率分析_2026-06-01.html');
+    });
+
+    test('handles filename with special chars', () => {
+      const r = parseReportClick('周报|本周周报_2026-06-01_v2.html');
+      expect(r.type).toBe('周报');
+      expect(r.name).toBe('本周周报_2026-06-01_v2.html');
+    });
+  });
+
+  describe('Week range detection for report files', () => {
+    function getWeekRange(date) {
+      const d = new Date(date + 'T00:00:00');
+      const dw = d.getDay();
+      const mon = new Date(d); mon.setDate(d.getDate() - dw + (dw === 0 ? -6 : 1));
+      const sun = new Date(mon); sun.setDate(mon.getDate() + 6);
+      const fmt = dt => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}-${String(dt.getDate()).padStart(2,'0')}`;
+      return { start: fmt(mon), end: fmt(sun) };
+    }
+
+    function isInWeek(filename, todayStr) {
+      const ws = getWeekRange(todayStr);
+      const match = filename.match(/(\d{4}-\d{2}-\d{2})/g);
+      if (!match) return false;
+      return match.some(d => d >= ws.start && d <= ws.end);
+    }
+
+    test('report from June 1 is in current week for June 2', () => {
+      expect(isInWeek('效率分析_2026-06-01_~_2026-06-02.html', '2026-06-02')).toBe(true);
+    });
+
+    test('report from previous week is NOT in current week', () => {
+      expect(isInWeek('效率分析_2026-05-25.html', '2026-06-03')).toBe(false);
+    });
+
+    test('report outside range returns false', () => {
+      expect(isInWeek('no_dates_here.html', '2026-06-02')).toBe(false);
+      expect(isInWeek('效率分析.html', '2026-06-02')).toBe(false);
+    });
+
+    test('Monday report in its own week', () => {
+      expect(isInWeek('效率分析_2026-06-01.html', '2026-06-01')).toBe(true);
+    });
+
+    test('Sunday in week-long range', () => {
+      expect(isInWeek('效率分析_2026-05-31.html', '2026-05-31')).toBe(true);
+    });
+  });
+
+  describe('Progress bar stage tracking', () => {
+    const stages = [
+      { name: '正在收集数据...', pct: 10, order: 0 },
+      { name: '正在连接 AI...', pct: 30, order: 1 },
+      { name: 'AI 正在生成...', pct: 70, order: 2 },
+      { name: '正在保存...', pct: 90, order: 3 },
+      { name: '完成', pct: 100, order: 4 },
+    ];
+
+    function getProgressOrder(stage) {
+      const s = stages.find(s => s.name === stage);
+      return s ? s.order : -1;
+    }
+
+    test('stages are in correct order', () => {
+      for (let i = 1; i < stages.length; i++) {
+        expect(stages[i].order).toBeGreaterThan(stages[i-1].order);
+      }
+    });
+
+    test('collect stage is first', () => {
+      expect(getProgressOrder('正在收集数据...')).toBe(0);
+    });
+
+    test('complete stage is last', () => {
+      expect(getProgressOrder('完成')).toBe(4);
+    });
+
+    test('unknown stage returns -1', () => {
+      expect(getProgressOrder('unknown')).toBe(-1);
+    });
+  });
+
+  describe('Report directory path construction', () => {
+    const REPORT_TYPES = { '分析': '总结', '周报': '周报', '日报': '日报' };
+
+    function resolveReportPath(exeDir, type, filename) {
+      const folder = REPORT_TYPES[type] || type;
+      return exeDir.replace(/\\+$/, '') + '\\Report\\' + folder + '\\' + filename;
+    }
+
+    test('分析 type maps to 总结 folder', () => {
+      const p = resolveReportPath('D:\\TodoList', '分析', '效率分析_2026-06-01.html');
+      expect(p).toContain('Report\\总结\\');
+    });
+
+    test('周报 type maps to 周报 folder', () => {
+      const p = resolveReportPath('D:\\TodoList', '周报', '本周周报_2026-06-01.html');
+      expect(p).toContain('Report\\周报\\');
+    });
+
+    test('日报 type maps to 日报 folder', () => {
+      const p = resolveReportPath('D:\\TodoList', '日报', '今日进展_2026-06-02.html');
+      expect(p).toContain('Report\\日报\\');
+    });
+  });
+
+  describe('LLM response validation', () => {
+    function isValidHTMLResponse(text) {
+      return typeof text === 'string' && text.length > 0 && text.includes('<!DOCTYPE');
+    }
+
+    function extractHTML(text) {
+      const m = text.match(/<!DOCTYPE html>[\s\S]*<\/html>/i);
+      return m ? m[0] : text;
+    }
+
+    test('valid HTML response detected', () => {
+      expect(isValidHTMLResponse('<!DOCTYPE html><html><body>Test</body></html>')).toBe(true);
+    });
+
+    test('empty response invalid', () => {
+      expect(isValidHTMLResponse('')).toBe(false);
+      expect(isValidHTMLResponse(null)).toBe(false);
+      expect(isValidHTMLResponse(undefined)).toBe(false);
+    });
+
+    test('extractHTML removes preamble text', () => {
+      const text = 'Here is your report:\n<!DOCTYPE html><html><body>Report</body></html>\nDone!';
+      expect(extractHTML(text)).not.toContain('Here is your report:');
+      expect(extractHTML(text)).toContain('<!DOCTYPE html>');
+      expect(extractHTML(text)).not.toContain('Done!');
+    });
+
+    test('extractHTML returns original if no HTML tags', () => {
+      const text = 'Just a plain response, no HTML';
+      expect(extractHTML(text)).toBe(text);
+    });
+  });
 });
