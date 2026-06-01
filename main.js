@@ -4,11 +4,10 @@ const fs = require('fs');
 const Store = require('./src/store');
 
 // Report directory helper
-// Installed: alongside TodoList.exe; Dev: project root (process.cwd())
 function reportDir(type) {
-  const base = app.isPackaged
-    ? path.join(path.dirname(app.getPath('exe')), 'Report')
-    : path.join(process.cwd(), 'Report');
+  const exeDir = path.dirname(app.getPath('exe'));
+  const isDev = exeDir.includes('node_modules');
+  const base = isDev ? path.join(process.cwd(), 'Report') : path.join(exeDir, 'Report');
   const dir = path.join(base, type);
   ensureDir(dir);
   return dir;
