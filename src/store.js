@@ -120,6 +120,16 @@ class Store {
     return count;
   }
 
+  updateTask(id, fields) {
+    const task = this.data.tasks.find((t) => t.id === id);
+    if (task) {
+      if (fields.title !== undefined) task.title = fields.title;
+      if (fields.priority !== undefined) task.priority = fields.priority;
+      this._save();
+    }
+    return task || null;
+  }
+
   deleteTask(id) {
     const idx = this.data.tasks.findIndex((t) => t.id === id);
     if (idx !== -1) {

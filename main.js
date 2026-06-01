@@ -183,6 +183,7 @@ ipcMain.handle('tasks:add', (_event, task) => store.addTask(task));
 ipcMain.handle('tasks:toggle', (_event, id) => store.toggleTask(id));
 ipcMain.handle('tasks:setProgress', (_event, id, progress) => store.setProgress(id, progress));
 ipcMain.handle('tasks:delete', (_event, id) => store.deleteTask(id));
+ipcMain.handle('tasks:update', (_event, id, fields) => store.updateTask(id, fields));
 ipcMain.handle('tasks:getAllDates', () => store.getAllTaskDates());
 ipcMain.handle('tasks:migrate', () => store.migrateUnfinishedTasks());
 
