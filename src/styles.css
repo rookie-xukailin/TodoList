@@ -1092,6 +1092,23 @@ body.has-bg .bg-btn {
 .detail-copy-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
 .detail-hint { font-size: 11px; color: var(--text-muted); }
 
+/* === Progress Bar === */
+.llm-progress-container {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  background: rgba(44,62,45,0.9); padding: 14px 24px; border-radius: 24px;
+  display: flex; align-items: center; gap: 12px; z-index: 99998;
+  min-width: 280px; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+}
+.llm-progress-track {
+  flex: 1; height: 4px; background: rgba(255,255,255,0.25);
+  border-radius: 2px; overflow: hidden;
+}
+.llm-progress-fill {
+  height: 100%; background: var(--accent); border-radius: 2px;
+  width: 0%; transition: width 0.4s ease;
+}
+.llm-progress-label { color: white; font-size: 12px; font-family: var(--font); white-space: nowrap; }
+
 /* === Export Toast === */
 .export-toast {
   position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);

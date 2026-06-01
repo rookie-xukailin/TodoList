@@ -3,6 +3,13 @@ const path = require('path');
 const fs = require('fs');
 const Store = require('./src/store');
 
+// Report directory helper
+function reportDir(type) {
+  const base = path.join(path.dirname(app.getPath('exe')), 'Report');
+  return path.join(base, type);
+}
+function ensureDir(dir) { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); }
+
 // ---- Single Instance Lock ----
 const gotSingleLock = app.requestSingleInstanceLock();
 if (!gotSingleLock) {
@@ -196,138 +203,81 @@ ipcMain.handle('tasks:migrate', () => store.migrateUnfinishedTasks());
 // IPC: export today's tasks as email-style HTML
 const esc = (s) => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
-ipcMain.handle('export:today', (_event, tasksJson, llmHtml) => {
-  if (llmHtml) {
-    const now = new Date();
-    const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-    const filePath = require('path').join(require('os').homedir(), 'Desktop', `今日进展_${dateStr}.html`);
-    require('fs').writeFileSync(filePath, llmHtml, 'utf-8');
-    return filePath;
-  }
-  const tasks = JSON.parse(tasksJson);
-  const now = new Date();
-  const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-  const weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
+// === Export helpers ===
+ipcMain.handle('export:today', (_e, tasksJson, llmHtml) => {
+  const now = new Date(); const dateStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const dir = reportDir('日报'); ensureDir(dir);
+  const filePath = path.join(dir, `今日进展_${dateStr}.html`);
+  if (llmHtml) { fs.writeFileSync(filePath, llmHtml, 'utf-8'); return filePath; }
 
+  const tasks = JSON.parse(tasksJson);
+  const weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
   const section = (t, i) => {
     const d = t.details ? JSON.parse(t.details) : {};
-    const label = (k) => ({ completion:'完成情况', deliverables:'产出交付', issues:'遇到的问题', followUp:'后续跟进', notes:'自由备注' }[k] || k);
-    const fields = ['completion','deliverables','issues','followUp','notes'];
-    let html = `<tr><td style="padding:16px 0 0 0;"><p style="font-size:15px;font-weight:bold;color:#2C3E2D;margin:0;">任务${i}：${esc(t.title)}</p>`;
-    const hasAny = fields.some(k => d[k]);
-    if (hasAny) {
-      html += '<table style="margin-top:8px;border-collapse:collapse;">';
-      fields.forEach(k => {
-        if (d[k]) html += `<tr><td style="padding:4px 0;font-size:12px;color:#6B7D6C;white-space:nowrap;vertical-align:top;padding-right:12px;">${label(k)}</td><td style="padding:4px 0;font-size:14px;color:#333;">${esc(d[k])}</td></tr>`;
-      });
-      html += '</table>';
-    } else {
-      html += '<p style="font-size:13px;color:#A0B0A1;margin:4px 0 0 0;">暂无详情</p>';
-    }
-    html += '</td></tr>';
-    return html;
+    const lb = k => ({ completion:'完成情况',deliverables:'产出交付',issues:'遇到的问题',followUp:'后续跟进',notes:'自由备注' }[k]||k);
+    const f = ['completion','deliverables','issues','followUp','notes'];
+    let h = `<tr><td style="padding:16px 0 0 0;"><p style="font-size:15px;font-weight:bold;color:#2C3E2D;margin:0;">任务${i}：${esc(t.title)}</p>`;
+    if (f.some(k=>d[k])) { h+='<table style="margin-top:8px;border-collapse:collapse;">'; f.forEach(k=>{if(d[k])h+=`<tr><td style="padding:4px 0;font-size:12px;color:#6B7D6C;padding-right:12px;">${lb(k)}</td><td style="padding:4px 0;font-size:14px;color:#333;">${esc(d[k])}</td></tr>`}); h+='</table>'; }
+    else h+='<p style="font-size:13px;color:#A0B0A1;margin:4px 0 0 0;">暂无详情</p>';
+    return h+'</td></tr>';
   };
-
-  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>今日进展 - ${dateStr}</title></head>
-<body style="font-family:'Microsoft YaHei','PingFang SC',sans-serif;background:#F5F9F5;padding:24px;color:#2C3E2D;">
-<table style="max-width:640px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;width:100%;border-collapse:collapse;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-<tr><td><h2 style="font-size:20px;font-weight:700;margin:0 0 4px 0;">今日进展</h2><p style="font-size:13px;color:#6B7D6C;margin:0 0 20px 0;">${dateStr} ${weekdays[now.getDay()]}</p></td></tr>
-${tasks.map((t,i) => section(t,i+1)).join('')}
-<tr><td style="padding-top:24px;border-top:1px solid #DDE8DC;margin-top:24px;"><p style="font-size:11px;color:#A0B0A1;margin:0;">由 TodoList 生成</p></td></tr>
-</table></body></html>`;
-
-  const os = require('os');
-  const filePath = require('path').join(os.homedir(), 'Desktop', `今日进展_${dateStr}.html`);
-  require('fs').writeFileSync(filePath, html, 'utf-8');
-  return filePath;
+  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>今日进展 - ${dateStr}</title></head><body style="font-family:'Microsoft YaHei','PingFang SC',sans-serif;background:#F5F9F5;padding:24px;color:#2C3E2D;"><table style="max-width:640px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;width:100%;border-collapse:collapse;box-shadow:0 2px 8px rgba(0,0,0,0.06);"><tr><td><h2 style="font-size:20px;font-weight:700;margin:0 0 4px 0;">今日进展</h2><p style="font-size:13px;color:#6B7D6C;margin:0 0 20px 0;">${dateStr} ${weekdays[now.getDay()]}</p></td></tr>${tasks.map((t,i)=>section(t,i+1)).join('')}<tr><td style="padding-top:24px;border-top:1px solid #DDE8DC;"><p style="font-size:11px;color:#A0B0A1;margin:0;">由 TodoList 生成</p></td></tr></table></body></html>`;
+  fs.writeFileSync(filePath, html, 'utf-8'); return filePath;
 });
 
 ipcMain.handle('export:analysis', (_e, html) => {
-  const now = new Date();
-  const dayOfWeek = now.getDay();
-  const weekStart = new Date(now);
-  weekStart.setDate(now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
-  const today = new Date(now);
-  const mondayStr = `${weekStart.getFullYear()}-${String(weekStart.getMonth()+1).padStart(2,'0')}-${String(weekStart.getDate()).padStart(2,'0')}`;
-  const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
-  const filePath = require('path').join(require('os').homedir(), 'Desktop', `效率分析_${mondayStr}_~_${todayStr}.html`);
-  require('fs').writeFileSync(filePath, html, 'utf-8');
-  return filePath;
+  const now = new Date(); const dw = now.getDay();
+  const ws = new Date(now); ws.setDate(now.getDate()-dw+(dw===0?-6:1));
+  const ms = `${ws.getFullYear()}-${String(ws.getMonth()+1).padStart(2,'0')}-${String(ws.getDate()).padStart(2,'0')}`;
+  const ts = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const dir = reportDir('总结'); ensureDir(dir);
+  const filePath = path.join(dir, `效率分析_${ms}_~_${ts}.html`);
+  fs.writeFileSync(filePath, html, 'utf-8'); return filePath;
 });
 
-ipcMain.handle('export:week', (_event, tasksJson, llmHtml) => {
-  if (llmHtml) {
-    const now = new Date();
-    const dayOfWeek = now.getDay();
-    const monday = new Date(now);
-    monday.setDate(now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
-    const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth()+1).padStart(2,'0')}-${String(monday.getDate()).padStart(2,'0')}`;
-    const filePath = require('path').join(require('os').homedir(), 'Desktop', `本周周报_${mondayStr}.html`);
-    require('fs').writeFileSync(filePath, llmHtml, 'utf-8');
-    return filePath;
-  }
+ipcMain.handle('export:week', (_e, tasksJson, llmHtml) => {
+  const now = new Date(); const dw = now.getDay();
+  const monday = new Date(now); monday.setDate(now.getDate()-dw+(dw===0?-6:1));
+  const ms = `${monday.getFullYear()}-${String(monday.getMonth()+1).padStart(2,'0')}-${String(monday.getDate()).padStart(2,'0')}`;
+  const ts = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
+  const dir = reportDir('周报'); ensureDir(dir);
+  const filePath = path.join(dir, `本周周报_${ms}.html`);
+  if (llmHtml) { fs.writeFileSync(filePath, llmHtml, 'utf-8'); return filePath; }
+
   const allTasks = JSON.parse(tasksJson);
-  const now = new Date();
   const weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
-  const dayOfWeek = now.getDay();
-  const monday = new Date(now);
-  monday.setDate(now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
-  const mondayStr = `${monday.getFullYear()}-${String(monday.getMonth()+1).padStart(2,'0')}-${String(monday.getDate()).padStart(2,'0')}`;
-  const todayStr = `${now.getFullYear()}-${String(now.getMonth()+1).padStart(2,'0')}-${String(now.getDate()).padStart(2,'0')}`;
-
-  const label = (k) => ({ completion:'完成情况', deliverables:'产出交付', issues:'遇到的问题', followUp:'后续跟进', notes:'自由备注' }[k] || k);
-  const fields = ['completion','deliverables','issues','followUp','notes'];
-
-  const dateSet = [...new Set(allTasks.map(t => t.date))].sort();
-  const cards = dateSet.map(dateStr => {
-    const tasks = allTasks.filter(t => t.date === dateStr);
-    if (tasks.length === 0) return '';
-    const d = new Date(dateStr + 'T00:00:00');
-    const m = d.getMonth() + 1, day = d.getDate();
-    let card = `<td style="width:290px;padding:0 6px 12px 6px;vertical-align:top;"><table style="width:100%;background:#fff;border-radius:10px;border:1px solid #E8F0E8;border-collapse:collapse;box-shadow:0 1px 3px rgba(44,62,45,0.05);"><tr><td style="padding:14px 16px 10px 16px;background:#F5FAF5;border-radius:10px 10px 0 0;border-bottom:1px solid #E8F0E8;"><p style="font-size:14px;font-weight:700;color:#2C3E2D;margin:0;">${m}月${day}日 ${weekdays[d.getDay()]}</p></td></tr>`;
-    let taskIdx = 0;
-    tasks.forEach(t => {
-      taskIdx++;
-      const detail = t.details ? JSON.parse(t.details) : {};
-      card += `<tr><td style="padding:10px 16px;"><p style="font-size:13px;font-weight:bold;color:#2C3E2D;margin:0 0 4px 0;">任务${taskIdx}：${esc(t.title)}</p>`;
-      const hasAny = fields.some(k => detail[k]);
-      if (hasAny) {
-        card += '<table style="border-collapse:collapse;">';
-        fields.forEach(k => {
-          if (detail[k]) card += `<tr><td style="padding:2px 0;font-size:11px;color:#8FA090;white-space:nowrap;vertical-align:top;padding-right:8px;">${label(k)}</td><td style="padding:2px 0;font-size:12px;color:#4A5A4B;">${esc(detail[k])}</td></tr>`;
-        });
-        card += '</table>';
-      } else {
-        card += '<p style="font-size:11px;color:#B0BEB0;margin:0;">暂无详情</p>';
-      }
-      card += '</td></tr>';
+  const lb = k => ({ completion:'完成情况',deliverables:'产出交付',issues:'遇到的问题',followUp:'后续跟进',notes:'自由备注' }[k]||k);
+  const flds = ['completion','deliverables','issues','followUp','notes'];
+  const dateSet = [...new Set(allTasks.map(t=>t.date))].sort();
+  const cards = dateSet.map(ds=>{
+    const tks = allTasks.filter(t=>t.date===ds); if(tks.length===0)return'';
+    const d=new Date(ds+'T00:00:00'); const m=d.getMonth()+1,day=d.getDate();
+    let c=`<td style="width:290px;padding:0 6px 12px 6px;vertical-align:top;"><table style="width:100%;background:#fff;border-radius:10px;border:1px solid #E8F0E8;border-collapse:collapse;box-shadow:0 1px 3px rgba(44,62,45,0.05);"><tr><td style="padding:14px 16px 10px 16px;background:#F5FAF5;border-radius:10px 10px 0 0;border-bottom:1px solid #E8F0E8;"><p style="font-size:14px;font-weight:700;color:#2C3E2D;margin:0;">${m}月${day}日 ${weekdays[d.getDay()]}</p></td></tr>`;
+    let ti=0; tks.forEach(t=>{ ti++;
+      const dt=t.details?JSON.parse(t.details):{};
+      c+=`<tr><td style="padding:10px 16px;"><p style="font-size:13px;font-weight:bold;color:#2C3E2D;margin:0 0 4px 0;">任务${ti}：${esc(t.title)}</p>`;
+      if(flds.some(k=>dt[k])){c+='<table style="border-collapse:collapse;">';flds.forEach(k=>{if(dt[k])c+=`<tr><td style="padding:2px 0;font-size:11px;color:#8FA090;padding-right:8px;">${lb(k)}</td><td style="padding:2px 0;font-size:12px;color:#4A5A4B;">${esc(dt[k])}</td></tr>`});c+='</table>';}
+      else c+='<p style="font-size:11px;color:#B0BEB0;margin:0;">暂无详情</p>';
+      c+='</td></tr>';
     });
-    card += '</table></td>';
-    return card;
+    return c+'</table></td>';
   });
+  let cb='';const v=cards.filter(Boolean);
+  for(let i=0;i<v.length;i+=2)cb+='<tr>'+v[i]+(v[i+1]||'<td style="width:290px;"></td>')+'</tr>';
+  const html=`<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>本周周报 - ${ms}</title></head><body style="font-family:'Microsoft YaHei','PingFang SC',sans-serif;background:#F0F5F0;padding:24px;color:#2C3E2D;"><table style="max-width:620px;margin:0 auto;border-collapse:collapse;"><tr><td style="padding:0 0 20px 0;"><h2 style="font-size:20px;font-weight:700;margin:0;">本周周报</h2><p style="font-size:13px;color:#6B7D6C;margin:4px 0 0 0;">${ms} ~ ${ts}</p></td></tr></table><table style="max-width:620px;margin:0 auto;border-collapse:collapse;">${cb}</table><table style="max-width:620px;margin:0 auto;border-collapse:collapse;"><tr><td style="padding-top:20px;"><p style="font-size:11px;color:#A0B0A1;margin:0;">由 TodoList 生成</p></td></tr></table></body></html>`;
+  fs.writeFileSync(filePath, html, 'utf-8'); return filePath;
+});
 
-  // Arrange cards in rows of 2
-  let cardBody = '';
-  const visible = cards.filter(Boolean);
-  for (let i = 0; i < visible.length; i += 2) {
-    cardBody += '<tr>' + visible[i] + (visible[i+1] || '<td style="width:290px;"></td>') + '</tr>';
-  }
-
-  const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>本周周报 - ${mondayStr}</title></head>
-<body style="font-family:'Microsoft YaHei','PingFang SC',sans-serif;background:#F0F5F0;padding:24px;color:#2C3E2D;">
-<table style="max-width:620px;margin:0 auto;border-collapse:collapse;">
-<tr><td style="padding:0 0 20px 0;"><h2 style="font-size:20px;font-weight:700;margin:0;">本周周报</h2><p style="font-size:13px;color:#6B7D6C;margin:4px 0 0 0;">${mondayStr} ~ ${todayStr}</p></td></tr>
-</table>
-<table style="max-width:620px;margin:0 auto;border-collapse:collapse;">
-${cardBody}
-</table>
-<table style="max-width:620px;margin:0 auto;border-collapse:collapse;">
-<tr><td style="padding-top:20px;"><p style="font-size:11px;color:#A0B0A1;margin:0;">由 TodoList 生成</p></td></tr>
-</table></body></html>`;
-
-  const filePath = require('path').join(require('os').homedir(), 'Desktop', `本周周报_${mondayStr}.html`);
-  require('fs').writeFileSync(filePath, html, 'utf-8');
-  return filePath;
+// IPC: list report files for summary panel
+ipcMain.handle('report:list', () => {
+  const result = { daily: [], weekly: [], analysis: [] };
+  ['周报','日报','总结'].forEach(t => {
+    const d = reportDir(t); const key = t==='周报'?'weekly':t==='日报'?'daily':'analysis';
+    if (fs.existsSync(d)) {
+      result[key] = fs.readdirSync(d).filter(f=>f.endsWith('.html')).sort().reverse().slice(0,5);
+    }
+  });
+  return result;
 });
 
 // IPC: restore main window from mini

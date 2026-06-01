@@ -42,4 +42,5 @@ contextBridge.exposeInMainWorld('api', {
   llmSaveSettings: (fields) => ipcRenderer.invoke('llm:saveSettings', fields),
   llmTest: (url, key) => ipcRenderer.invoke('llm:test', url, key),
   llmGenerate: (options) => ipcRenderer.invoke('llm:generate', options),
+  listReports: () => ipcRenderer.invoke('report:list'),
 });
