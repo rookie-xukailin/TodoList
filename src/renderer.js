@@ -337,8 +337,8 @@ async function init() {
     dot.className = 'llm-status-dot' + (online ? ' online' : '');
     dot.title = online ? '已连接 LLM' : '未连接 LLM';
   }
-  // Restore status from saved settings
-  if (hasLLM()) updateLLMStatus(true); else updateLLMStatus(false);
+  // Startup: default grey (unknown), only turn purple on successful connection
+  updateLLMStatus(false);
 
   document.getElementById('settingsBtn').addEventListener('click', () => {
     llmModal.style.display = 'flex';
@@ -412,34 +412,47 @@ async function init() {
   }
 
   async function smartExport(tasks, template, dateLabel, fileName) {
-    if (hasLLM() && template) {
+    if (!hasLLM() || !template) return null;
+    try {
       const rawData = buildTaskText(tasks, dateLabel);
       const total = tasks.length, completed = tasks.filter(t => (t.progress??0)===100).length;
       const statsText = `共${total}项，完成${completed}项，完成率${total>0?Math.round(completed/total*100):0}%`;
-      const userContent = template
+
+      // Build issues text safely
+      let issuesText = '';
+      tasks.forEach(t => {
+        try {
+          const d = JSON.parse(t.details || '{}');
+          if (d.issues) issuesText += (issuesText?'\n':'') + t.title + ': ' + d.issues;
+        } catch {}
+      });
+      if (!issuesText) issuesText = '无';
+
+      const userContent = (template || '')
         .replace(/{{tasks}}/g, rawData)
         .replace(/{{stats}}/g, statsText)
         .replace(/{{total}}/g, String(total))
         .replace(/{{completed}}/g, String(completed))
         .replace(/{{date}}/g, dateLabel)
         .replace(/{{weekRange}}/g, dateLabel)
-        .replace(/{{issues}}/g, tasks.filter(t=>{
-          try{const d=JSON.parse(t.details||'{}');return !!d.issues}catch{return false}
-        }).map(t=>{const d=JSON.parse(t.details||'{}');return t.title+': '+d.issues}).join('\n')||'无');
+        .replace(/{{issues}}/g, issuesText);
 
-      showToast('AI生成中...', 'ok');
+      showToast('AI 生成中...', 'ok');
       const r = await window.api.llmGenerate({
         systemPrompt: '你是一个专业的工作报告助手。请根据以下任务数据，按照用户提供的模板格式，生成一份简洁、专业的HTML格式工作汇报。使用微软雅黑字体，保留用户模板中的所有标题结构。只输出完整的HTML代码，不要加任何解释。',
         userContent,
+        opts: { temperature: 0.4, maxTokens: 4096 },
       });
       if (r.ok && r.text) {
         const html = extractHTML(r.text);
-        require('electron') || true;
         return { html };
       }
+      showToast('AI 生成失败: ' + (r.error || '空响应'), 'err');
+      return null;
+    } catch (e) {
+      showToast('AI 生成失败: ' + e.message, 'err');
+      return null;
     }
-    // Fallback: call original export
-    return null;
   }
 
   function extractHTML(text) {

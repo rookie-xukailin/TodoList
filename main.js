@@ -244,11 +244,13 @@ ${tasks.map((t,i) => section(t,i+1)).join('')}
 
 ipcMain.handle('export:analysis', (_e, html) => {
   const now = new Date();
-  const weekStart = new Date(now);
   const dayOfWeek = now.getDay();
+  const weekStart = new Date(now);
   weekStart.setDate(now.getDate() - dayOfWeek + (dayOfWeek === 0 ? -6 : 1));
+  const today = new Date(now);
   const mondayStr = `${weekStart.getFullYear()}-${String(weekStart.getMonth()+1).padStart(2,'0')}-${String(weekStart.getDate()).padStart(2,'0')}`;
-  const filePath = require('path').join(require('os').homedir(), 'Desktop', `效率分析_${mondayStr}.html`);
+  const todayStr = `${today.getFullYear()}-${String(today.getMonth()+1).padStart(2,'0')}-${String(today.getDate()).padStart(2,'0')}`;
+  const filePath = require('path').join(require('os').homedir(), 'Desktop', `效率分析_${mondayStr}_~_${todayStr}.html`);
   require('fs').writeFileSync(filePath, html, 'utf-8');
   return filePath;
 });

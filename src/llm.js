@@ -61,7 +61,7 @@ async function chatAnthropic(base, apiKey, systemPrompt, userContent, opts) {
     system: systemPrompt,
     messages: [{ role: 'user', content: userContent }],
     temperature: opts.temperature ?? 0.3,
-  }), 30000);
+  }), 60000);
 
   if (r.body.error) throw new Error(r.body.error.message || 'API error');
   return (r.body.content?.[0]?.text || '').trim();
