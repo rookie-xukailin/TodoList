@@ -244,40 +244,51 @@ ipcMain.handle('export:week', (_event, tasksJson) => {
   const label = (k) => ({ completion:'完成情况', deliverables:'产出交付', issues:'遇到的问题', followUp:'后续跟进', notes:'自由备注' }[k] || k);
   const fields = ['completion','deliverables','issues','followUp','notes'];
 
-  const daySection = (dateStr, tasks, dayIdx) => {
+  const dateSet = [...new Set(allTasks.map(t => t.date))].sort();
+  const cards = dateSet.map(dateStr => {
+    const tasks = allTasks.filter(t => t.date === dateStr);
+    if (tasks.length === 0) return '';
     const d = new Date(dateStr + 'T00:00:00');
     const m = d.getMonth() + 1, day = d.getDate();
-    if (tasks.length === 0) return '';
-    let html = `<tr><td style="padding:20px 0 8px 0;"><h3 style="font-size:16px;font-weight:700;color:#2C3E2D;margin:0;">${m}月${day}日 ${weekdays[d.getDay()]}</h3></td></tr>`;
+    let card = `<td style="width:290px;padding:0 6px 12px 6px;vertical-align:top;"><table style="width:100%;background:#fff;border-radius:10px;border:1px solid #E8F0E8;border-collapse:collapse;box-shadow:0 1px 3px rgba(44,62,45,0.05);"><tr><td style="padding:14px 16px 10px 16px;background:#F5FAF5;border-radius:10px 10px 0 0;border-bottom:1px solid #E8F0E8;"><p style="font-size:14px;font-weight:700;color:#2C3E2D;margin:0;">${m}月${day}日 ${weekdays[d.getDay()]}</p></td></tr>`;
     let taskIdx = 0;
     tasks.forEach(t => {
       taskIdx++;
       const detail = t.details ? JSON.parse(t.details) : {};
-      html += `<tr><td style="padding:8px 0 0 16px;"><p style="font-size:14px;font-weight:bold;color:#2C3E2D;margin:0;">任务${taskIdx}：${esc(t.title)}</p>`;
+      card += `<tr><td style="padding:10px 16px;"><p style="font-size:13px;font-weight:bold;color:#2C3E2D;margin:0 0 4px 0;">任务${taskIdx}：${esc(t.title)}</p>`;
       const hasAny = fields.some(k => detail[k]);
       if (hasAny) {
-        html += '<table style="margin-top:4px;border-collapse:collapse;">';
+        card += '<table style="border-collapse:collapse;">';
         fields.forEach(k => {
-          if (detail[k]) html += `<tr><td style="padding:3px 0;font-size:12px;color:#6B7D6C;white-space:nowrap;vertical-align:top;padding-right:12px;">${label(k)}</td><td style="padding:3px 0;font-size:13px;color:#333;">${esc(detail[k])}</td></tr>`;
+          if (detail[k]) card += `<tr><td style="padding:2px 0;font-size:11px;color:#8FA090;white-space:nowrap;vertical-align:top;padding-right:8px;">${label(k)}</td><td style="padding:2px 0;font-size:12px;color:#4A5A4B;">${esc(detail[k])}</td></tr>`;
         });
-        html += '</table>';
+        card += '</table>';
       } else {
-        html += '<p style="font-size:12px;color:#A0B0A1;margin:2px 0 0 0;">暂无详情</p>';
+        card += '<p style="font-size:11px;color:#B0BEB0;margin:0;">暂无详情</p>';
       }
-      html += '</td></tr>';
+      card += '</td></tr>';
     });
-    return html;
-  };
+    card += '</table></td>';
+    return card;
+  });
 
-  const dateSet = [...new Set(allTasks.map(t => t.date))].sort();
-  const body = dateSet.map(d => daySection(d, allTasks.filter(t => t.date === d))).join('');
+  // Arrange cards in rows of 2
+  let cardBody = '';
+  const visible = cards.filter(Boolean);
+  for (let i = 0; i < visible.length; i += 2) {
+    cardBody += '<tr>' + visible[i] + (visible[i+1] || '<td style="width:290px;"></td>') + '</tr>';
+  }
 
   const html = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>本周周报 - ${mondayStr}</title></head>
-<body style="font-family:'Microsoft YaHei','PingFang SC',sans-serif;background:#F5F9F5;padding:24px;color:#2C3E2D;">
-<table style="max-width:640px;margin:0 auto;background:#fff;border-radius:12px;padding:32px;width:100%;border-collapse:collapse;box-shadow:0 2px 8px rgba(0,0,0,0.06);">
-<tr><td><h2 style="font-size:20px;font-weight:700;margin:0 0 4px 0;">本周周报</h2><p style="font-size:13px;color:#6B7D6C;margin:0 0 20px 0;">${mondayStr} ~ ${todayStr}</p></td></tr>
-${body}
-<tr><td style="padding-top:24px;border-top:1px solid #DDE8DC;margin-top:24px;"><p style="font-size:11px;color:#A0B0A1;margin:0;">由 TodoList 生成</p></td></tr>
+<body style="font-family:'Microsoft YaHei','PingFang SC',sans-serif;background:#F0F5F0;padding:24px;color:#2C3E2D;">
+<table style="max-width:620px;margin:0 auto;border-collapse:collapse;">
+<tr><td style="padding:0 0 20px 0;"><h2 style="font-size:20px;font-weight:700;margin:0;">本周周报</h2><p style="font-size:13px;color:#6B7D6C;margin:4px 0 0 0;">${mondayStr} ~ ${todayStr}</p></td></tr>
+</table>
+<table style="max-width:620px;margin:0 auto;border-collapse:collapse;">
+${cardBody}
+</table>
+<table style="max-width:620px;margin:0 auto;border-collapse:collapse;">
+<tr><td style="padding-top:20px;"><p style="font-size:11px;color:#A0B0A1;margin:0;">由 TodoList 生成</p></td></tr>
 </table></body></html>`;
 
   const filePath = require('path').join(require('os').homedir(), 'Desktop', `本周周报_${mondayStr}.html`);
