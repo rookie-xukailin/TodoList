@@ -368,4 +368,53 @@ describe('Store', () => {
       expect(elapsed).toBeLessThan(50);
     });
   });
+
+  describe('Task details', () => {
+    test('should add task with details', () => {
+      const task = store.addTask({
+        date: '2026-06-01', title: '带详情的任务',
+        details: JSON.stringify({ completion: '已完成', notes: '备注' }),
+      });
+      expect(task.details).toBe('{"completion":"已完成","notes":"备注"}');
+    });
+
+    test('should add task without details (null)', () => {
+      const task = store.addTask({ date: '2026-06-01', title: '无详情' });
+      expect(task.details).toBeNull();
+    });
+
+    test('should update task details via updateTask', () => {
+      const task = store.addTask({ date: '2026-06-01', title: '更新测试' });
+      store.updateTask(task.id, { details: JSON.stringify({ completion: '搞定了' }) });
+      const t = store.getTasksByDate('2026-06-01')[0];
+      expect(t.details).toBe('{"completion":"搞定了"}');
+    });
+
+    test('should update title and details together', () => {
+      const task = store.addTask({ date: '2026-06-01', title: '旧标题' });
+      store.updateTask(task.id, {
+        title: '新标题',
+        details: JSON.stringify({ completion: '完成', issues: '无' }),
+      });
+      const t = store.getTasksByDate('2026-06-01')[0];
+      expect(t.title).toBe('新标题');
+      expect(t.details).toBe('{"completion":"完成","issues":"无"}');
+    });
+
+    test('should update title without affecting details', () => {
+      const task = store.addTask({
+        date: '2026-06-01', title: '原标题',
+        details: JSON.stringify({ deliverable: '文档' }),
+      });
+      store.updateTask(task.id, { title: '新标题' });
+      const t = store.getTasksByDate('2026-06-01')[0];
+      expect(t.title).toBe('新标题');
+      expect(t.details).toBe('{"deliverable":"文档"}');
+    });
+
+    test('should handle empty details string (coerced to null)', () => {
+      const task = store.addTask({ date: '2026-06-01', title: 'T', details: '' });
+      expect(task.details).toBeNull();
+    });
+  });
 });

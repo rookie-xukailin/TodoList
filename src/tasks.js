@@ -60,6 +60,8 @@ class TaskManager {
           const doneClass = pct === 100 ? ' completed' : '';
           const color = this._getProgressColor(pct);
           const snap = Math.round(pct / 10) * 10;
+          const d = t.details || {};
+          const hasDetail = !!(d.completion || d.deliverables || d.issues || d.followUp || d.notes);
           return `
         <div class="task-item${doneClass}${disableClass}" data-id="${t.id}">
           <span class="priority-badge ${prio}">${prio}</span>
@@ -71,7 +73,36 @@ class TaskManager {
             <span class="task-progress-text" style="color:${color}">${snap}%</span>
           </div>
           <span class="task-title" data-action="edit">${this._escape(t.title)}</span>
+          <button class="task-detail-btn" data-action="detail" title="完成详情">📋${hasDetail ? '<i class="dot"></i>' : ''}</button>
           <button class="task-delete" data-action="delete" title="删除"${!this.editable ? ' style="display:none"' : ''}>×</button>
+        </div>
+        <div class="task-detail-card" data-id="${t.id}" style="display:none">
+          <div class="detail-fields">
+            <div class="detail-field">
+              <label>📝 完成情况</label>
+              <textarea placeholder="简要描述完成情况..." data-field="completion">${this._escape(d.completion || '')}</textarea>
+            </div>
+            <div class="detail-field">
+              <label>📦 产出交付</label>
+              <textarea placeholder="交付物、文档链接等..." data-field="deliverables">${this._escape(d.deliverables || '')}</textarea>
+            </div>
+            <div class="detail-field">
+              <label>🚧 遇到的问题</label>
+              <textarea placeholder="阻塞项、困难..." data-field="issues">${this._escape(d.issues || '')}</textarea>
+            </div>
+            <div class="detail-field">
+              <label>🔜 后续跟进</label>
+              <textarea placeholder="需要继续跟进的事项..." data-field="followUp">${this._escape(d.followUp || '')}</textarea>
+            </div>
+            <div class="detail-field">
+              <label>💬 自由备注</label>
+              <textarea placeholder="其他想记录的内容..." data-field="notes">${this._escape(d.notes || '')}</textarea>
+            </div>
+          </div>
+          <div class="detail-actions">
+            <button class="detail-copy-btn" data-action="copy-detail">📋 复制详情</button>
+            <span class="detail-hint">所有字段均为选填</span>
+          </div>
         </div>`;
         })
         .join('');
@@ -79,6 +110,7 @@ class TaskManager {
 
     this._bindEvents();
     this._bindDragEvents();
+    this._bindDetailEvents();
   }
 
   _escape(text) {
@@ -205,6 +237,72 @@ class TaskManager {
         const rect = bar.getBoundingClientRect();
         const raw = ((e.clientX - rect.left) / rect.width) * 100;
         updateVisual(bar, raw);
+      });
+    });
+  }
+
+  _bindDetailEvents() {
+    const self = this;
+
+    // Toggle detail panel
+    this.container.querySelectorAll('[data-action="detail"]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const id = btn.closest('.task-item').dataset.id;
+        const card = self.container.querySelector(`.task-detail-card[data-id="${id}"]`);
+        if (!card) return;
+        const showing = card.style.display !== 'none';
+        card.style.display = showing ? 'none' : 'block';
+      });
+    });
+
+    // Auto-save on textarea blur
+    this.container.querySelectorAll('.task-detail-card textarea').forEach(ta => {
+      ta.addEventListener('input', () => {
+        ta._dirty = true;
+      });
+      ta.addEventListener('blur', () => {
+        if (!ta._dirty) return;
+        ta._dirty = false;
+        const card = ta.closest('.task-detail-card');
+        if (!card) return;
+        const id = card.dataset.id;
+        const details = {};
+        card.querySelectorAll('textarea').forEach(t => {
+          details[t.dataset.field] = t.value;
+        });
+        window.api.updateTask(id, { details: JSON.stringify(details) });
+        // Update the 📋 dot indicator
+        const item = self.container.querySelector(`.task-item[data-id="${id}"]`);
+        if (item) {
+          const btn = item.querySelector('[data-action="detail"]');
+          const hasDetail = Object.values(details).some(v => v);
+          if (btn) btn.innerHTML = '📋' + (hasDetail ? '<i class="dot"></i>' : '');
+        }
+      });
+    });
+
+    // Copy detail button
+    this.container.querySelectorAll('[data-action="copy-detail"]').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const card = btn.closest('.task-detail-card');
+        if (!card) return;
+        const task = self.tasks.find(t => t.id === card.dataset.id);
+        const title = task ? task.title : '';
+        const fields = card.querySelectorAll('.detail-field');
+        let text = '📋 ' + title + '\n';
+        fields.forEach(f => {
+          const label = f.querySelector('label');
+          const ta = f.querySelector('textarea');
+          if (ta && ta.value.trim()) {
+            text += '\n' + label.textContent.trim() + '\n' + ta.value.trim() + '\n';
+          }
+        });
+        navigator.clipboard.writeText(text.trim()).then(() => {
+          btn.textContent = '✅ 已复制';
+          setTimeout(() => { btn.textContent = '📋 复制详情'; }, 2000);
+        });
       });
     });
   }

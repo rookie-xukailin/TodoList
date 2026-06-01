@@ -1033,6 +1033,61 @@ body.has-bg .bg-btn {
   background: var(--accent-hover);
 }
 
+/* === Detail Button === */
+.task-detail-btn {
+  width: 28px; height: 28px; min-width: 28px;
+  border: none; background: transparent;
+  border-radius: 50%; cursor: pointer;
+  font-size: 14px; display: flex; align-items: center; justify-content: center;
+  transition: all 0.15s; opacity: 0.3; position: relative;
+}
+.task-item:hover .task-detail-btn { opacity: 1; }
+.task-detail-btn:hover { background: var(--accent-light); opacity: 1; }
+.task-detail-btn i.dot {
+  position: absolute; top: 4px; right: 4px;
+  width: 6px; height: 6px; background: var(--accent);
+  border-radius: 50%; border: 1px solid white;
+}
+
+/* === Detail Card === */
+.task-detail-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border);
+  border-top: none;
+  border-radius: 0 0 var(--radius) var(--radius);
+  margin-top: -4px; margin-bottom: 8px;
+  padding: 14px 16px 12px;
+  animation: detailSlide 0.2s ease;
+}
+@keyframes detailSlide { from { opacity: 0; max-height: 0; } to { opacity: 1; max-height: 500px; } }
+
+.detail-fields { display: flex; flex-direction: column; gap: 10px; }
+.detail-field { display: flex; flex-direction: column; gap: 3px; }
+.detail-field label {
+  font-size: 12px; font-weight: 600; color: var(--text-secondary);
+}
+.detail-field textarea {
+  padding: 8px 10px; border: 1px solid var(--border);
+  border-radius: 8px; font-size: 13px; font-family: var(--font);
+  color: var(--text-primary); background: #FAFAFA;
+  outline: none; resize: vertical; min-height: 36px;
+  transition: border-color 0.15s, background 0.15s;
+}
+.detail-field textarea:focus { border-color: var(--accent); background: white; }
+.detail-field textarea::placeholder { color: var(--text-muted); }
+
+.detail-actions {
+  display: flex; align-items: center; justify-content: space-between;
+  margin-top: 10px; padding-top: 10px; border-top: 1px solid var(--border);
+}
+.detail-copy-btn {
+  padding: 6px 14px; border: 1px solid var(--border); background: white;
+  border-radius: 16px; cursor: pointer; font-size: 12px; font-family: var(--font);
+  color: var(--text-secondary); transition: all 0.15s;
+}
+.detail-copy-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
+.detail-hint { font-size: 11px; color: var(--text-muted); }
+
 /* === Scrollbar === */
 ::-webkit-scrollbar { width: 6px; }
 ::-webkit-scrollbar-track { background: transparent; }
