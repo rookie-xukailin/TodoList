@@ -321,6 +321,19 @@ async function init() {
   await window.api.migrateTasks();
 
   // ─── LLM Settings Panel ───
+  // Inject settings button dynamically (ensures it always appears)
+  const settingsBtn = document.getElementById('settingsBtn');
+  if (!settingsBtn) {
+    const btn = document.createElement('button');
+    btn.id = 'settingsBtn';
+    btn.className = 'settings-btn';
+    btn.title = 'LLM 设置';
+    btn.innerHTML = '⚙️ 配置模型';
+    btn.style.cssText = 'display:inline-block;padding:6px 14px;margin:10px 0 6px 0;border:2px solid var(--accent);background:var(--bg-card);border-radius:18px;cursor:pointer;font-size:13px;color:var(--accent);font-weight:700;font-family:var(--font);text-align:center;box-shadow:0 1px 4px rgba(126,203,118,0.3);';
+    const sidebar = document.querySelector('.sidebar-header');
+    if (sidebar) sidebar.appendChild(btn);
+  }
+
   const llmModal = document.getElementById('llmSettingsModal');
   let llmSettings = await window.api.llmGetSettings();
 
