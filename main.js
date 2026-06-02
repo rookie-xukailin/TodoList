@@ -391,6 +391,7 @@ ipcMain.handle('tasks:getAllDates', () => store.getAllTaskDates());
 ipcMain.handle('tasks:migrate', () => store.migrateUnfinishedTasks());
 
 // IPC: export today's tasks as email-style HTML
+const safeParseJSON = (s) => { try { return JSON.parse(s); } catch { return {}; } };
 const esc = (s) => String(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 
 // === Export helpers ===
@@ -403,7 +404,7 @@ ipcMain.handle('export:today', (_e, tasksJson, llmHtml) => {
   const tasks = JSON.parse(tasksJson);
   const weekdays = ['星期日','星期一','星期二','星期三','星期四','星期五','星期六'];
   const section = (t, i) => {
-    const d = t.details ? JSON.parse(t.details) : {};
+    const d = t.details ? safeParseJSON(t.details) : {};
     const lb = k => ({ completion:'完成情况',deliverables:'产出交付',issues:'遇到的问题',followUp:'后续跟进',notes:'自由备注' }[k]||k);
     const f = ['completion','deliverables','issues','followUp','notes'];
     let h = `<tr><td style="padding:16px 0 0 0;"><p style="font-size:15px;font-weight:bold;color:#2C3E2D;margin:0;">任务${i}：${esc(t.title)}</p>`;
@@ -444,7 +445,7 @@ ipcMain.handle('export:week', (_e, tasksJson, llmHtml) => {
     const d=new Date(ds+'T00:00:00'); const m=d.getMonth()+1,day=d.getDate();
     let c=`<td style="width:290px;padding:0 6px 12px 6px;vertical-align:top;"><table style="width:100%;background:#fff;border-radius:10px;border:1px solid #E8F0E8;border-collapse:collapse;box-shadow:0 1px 3px rgba(44,62,45,0.05);"><tr><td style="padding:14px 16px 10px 16px;background:#F5FAF5;border-radius:10px 10px 0 0;border-bottom:1px solid #E8F0E8;"><p style="font-size:14px;font-weight:700;color:#2C3E2D;margin:0;">${m}月${day}日 ${weekdays[d.getDay()]}</p></td></tr>`;
     let ti=0; tks.forEach(t=>{ ti++;
-      const dt=t.details?JSON.parse(t.details):{};
+      const dt=t.details?safeParseJSON(t.details):{};
       c+=`<tr><td style="padding:10px 16px;"><p style="font-size:13px;font-weight:bold;color:#2C3E2D;margin:0 0 4px 0;">任务${ti}：${esc(t.title)}</p>`;
       if(flds.some(k=>dt[k])){c+='<table style="border-collapse:collapse;">';flds.forEach(k=>{if(dt[k])c+=`<tr><td style="padding:2px 0;font-size:11px;color:#8FA090;padding-right:8px;">${lb(k)}</td><td style="padding:2px 0;font-size:12px;color:#4A5A4B;">${esc(dt[k])}</td></tr>`});c+='</table>';}
       else c+='<p style="font-size:11px;color:#B0BEB0;margin:0;">暂无详情</p>';
