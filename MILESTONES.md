@@ -205,3 +205,26 @@
   - **图标系统**：新增 make-icons.js 生成 512x512 PNG 供 macOS electron-builder 使用
   - **图标系统**：set-icon.js 自动检测平台，macOS 跳过 rcedit（由 electron-builder 处理）
   - 全量测试：8套件237用例全部通过
+
+## 2026-06-03 — 15轮代码走读完成
+- **提交哈希**：4f4fa31 → 85a3c1e → 7df4cc3 → 90cdc43 → f54af99
+- **走读范围**：全量代码 9 个源文件，5 轮并行审查 × 3 组 = 15 轮
+- **发现问题**：55 个（P1: 19, P2: 36, P0: 0）
+- **完成功能**：
+  - **资源释放**：_closeHideTimer 4 路径清除、textara 重渲染前自动保存、复制计时器 Set 追踪
+  - **资源释放**：IPC 监听器页面重载清理、托盘退出销毁、mini 窗口拖拽 pointer capture 修复
+  - **资源释放**：before-quit 完整链路(timer+interval+tray)、_cleanupRenderer 重入守卫
+  - **任务继承**：_loadPromise 序列化改队列化(最新参数胜出)、_editingId 延迟到 save 完成清空
+  - **任务继承**：_migratedToday 设置时机修正、启动迁移 try/catch、迁移错误日志
+  - **小窗层级**：lostpointercapture 坐标修正(0,0→dragSX/SY)、topmostInterval 析构清理
+  - **数据安全**：store Array.isArray 替代 falsy、_save 移除 TOCTOU、getSummaries 副本
+  - **数据安全**：safeParseJSON 全局替代裸 JSON.parse、导出 HTML 注入防护
+  - **跨平台**：报告路径改用 userData(防 macOS .app bundle EACCES)、macOS Dock 图标
+  - **跨平台**：macOS 原生菜单栏、activate 窗口重建、will-quit 冗余清理移除
+  - **构建链**：electron-winstaller 依赖补充、CSP 移除 file: 协议
+  - **错误处理**：init() catch、llmTest try/catch、分析按钮 try/catch、shell.openPath catch
+  - **错误处理**：mini.js loadTasks 错误边界、_checkAndMigrate 错误日志、_safeJSON 响应预览
+  - **代码质量**：llm opts 默认值、Anthropic 模型默认值修正、currentWeek 动态计算
+  - **代码质量**：summary init() 重复 _bindEvents 移除、historyContainer 隐藏清空
+  - **终极评级**：资源释放 5/5 | 跨平台 5/5 | 错误处理 4/5 | 打包 4/5 | 迁移 5/5 | 小窗 5/5 | 测试 4/5
+  - 全量测试：8套件237用例全部通过，零 P0/P1 残留
