@@ -1,21 +1,26 @@
 {
   "name": "todolist",
   "version": "1.0.0",
-  "description": "小清新风格的Windows TodoList应用",
+  "description": "小清新风格的跨平台 TodoList 应用 (Windows / macOS)",
   "main": "main.js",
   "scripts": {
     "start": "electron .",
     "test": "jest --runInBand --passWithNoTests",
     "build": "npm test && electron-builder --win --dir",
-    "build:portable": "npm test && electron-builder --win",
-    "build:nsis": "npm test && electron-builder --win --dir && node scripts/set-icon.js && electron-builder --win --prepackaged dist/win-unpacked"
+    "build:win": "npm test && electron-builder --win",
+    "build:win:nsis": "npm test && electron-builder --win --dir && node scripts/set-icon.js && electron-builder --win --prepackaged dist/win-unpacked",
+    "build:mac": "npm test && electron-builder --mac",
+    "build:mac:arm64": "npm test && electron-builder --mac --arm64",
+    "build:mac:x64": "npm test && electron-builder --mac --x64",
+    "build:all": "npm test && electron-builder --win --mac",
+    "icons": "node scripts/make-icons.js",
+    "prebuild:mac": "node scripts/make-icons.js"
   },
   "author": "rookie-xukailin",
   "license": "MIT",
   "build": {
     "appId": "com.rookie.todolist",
     "productName": "TodoList",
-    "icon": "assets/app-icon.ico",
     "directories": {
       "output": "dist"
     },
@@ -26,8 +31,14 @@
       "node_modules/**/*",
       "package.json"
     ],
+    "asar": true,
     "win": {
-      "target": "nsis",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        }
+      ],
       "icon": "assets/app-icon.ico",
       "signAndEditExecutable": false
     },
@@ -35,6 +46,39 @@
       "oneClick": false,
       "allowToChangeInstallationDirectory": true,
       "artifactName": "TodoList-Setup-v${version}.exe"
+    },
+    "mac": {
+      "target": [
+        {
+          "target": "dmg",
+          "arch": ["x64", "arm64"]
+        },
+        {
+          "target": "zip",
+          "arch": ["x64", "arm64"]
+        }
+      ],
+      "icon": "assets/app-icon-512.png",
+      "category": "public.app-category.productivity",
+      "artifactName": "TodoList-${version}-${arch}.${ext}",
+      "hardenedRuntime": true,
+      "gatekeeperAssess": false
+    },
+    "dmg": {
+      "title": "TodoList",
+      "artifactName": "TodoList-${version}-${arch}.${ext}",
+      "contents": [
+        {
+          "x": 130,
+          "y": 220
+        },
+        {
+          "x": 410,
+          "y": 220,
+          "type": "link",
+          "path": "/Applications"
+        }
+      ]
     }
   },
   "devDependencies": {

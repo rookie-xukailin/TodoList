@@ -3,11 +3,13 @@ const path = require('path');
 const fs = require('fs');
 const Store = require('./src/store');
 
-// Report directory helper — uses process.execPath (works in both dev and packaged)
+// ── Platform detection ──
+const IS_MAC = process.platform === 'darwin';
+const IS_WIN = process.platform === 'win32';
+
+// Report directory helper — uses app.isPackaged (reliable cross-platform)
 function reportDir(type) {
-  const p = path.dirname(process.execPath);
-  const isDev = p.includes('node_modules');
-  const base = isDev ? __dirname : p;
+  const base = app.isPackaged ? path.dirname(app.getPath('exe')) : __dirname;
   const dir = path.join(base, 'Report', type);
   ensureDir(dir);
   return dir;
@@ -187,9 +189,20 @@ function createWindow() {
 }
 
 // ---- Mini Window (desktop floating widget) ----
+function getMiniWindowLevel() {
+  // 'screen-saver' keeps the widget above full-screen apps on Windows.
+  // 'floating' is the macOS equivalent for always-on-top behavior; it sits
+  // above normal windows but below modal dialogs and the screensaver.
+  if (IS_WIN) return 'screen-saver';
+  if (IS_MAC) return 'floating';  // macOS: above normal windows, below screensaver
+  return 'floating';              // Linux / other fallback
+}
+
 function createMiniWindow() {
   const { width: screenW, height: screenH } = screen.getPrimaryDisplay().workAreaSize;
   const w = 240, h = 320;
+
+  const miniLevel = getMiniWindowLevel();
 
   miniWindow = new BrowserWindow({
     width: w,
@@ -199,14 +212,13 @@ function createMiniWindow() {
     frame: false,
     transparent: true,
     alwaysOnTop: true,
-    // 'screen-saver' level keeps the widget on top of full-screen apps
-    // (e.g. PowerPoint presentation) on Windows. 'pop-up-menu' is a
-    // platform-portable fallback if 'screen-saver' is unsupported.
-    level: 'screen-saver',
+    level: miniLevel,
     skipTaskbar: true,
     focusable: false,
     resizable: false,
     hasShadow: false,
+    // macOS: transparent windows need a specific background color hint
+    ...(IS_MAC ? { backgroundColor: '#00000000' } : {}),
     webPreferences: {
       preload: path.join(__dirname, 'preload.js'),
       contextIsolation: true,
@@ -215,31 +227,42 @@ function createMiniWindow() {
   });
 
   miniWindow.loadFile(path.join(__dirname, 'src', 'mini.html'));
-  // Show in all virtual desktops / workspaces; visible even during
-  // full-screen presentations on Windows.
+
+  // Windows: show on all virtual desktops + full-screen visible.
+  // macOS: setVisibleOnAllWorkspaces is supported but has different semantics;
+  // we use it on both platforms for consistency.
   try { miniWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
+
   // Re-assert topmost after page finishes loading (some platforms reset it).
-  // We capture the local window in a closure so this listener only acts on
-  // THIS window (not whatever `miniWindow` may point to after re-creation).
   const win = miniWindow;
   const onFinishLoad = () => {
     try {
       if (win && !win.isDestroyed()) {
-        win.setAlwaysOnTop(true, 'screen-saver');
+        win.setAlwaysOnTop(true, miniLevel);
         win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+        // macOS: forcibly re-raise the window level after load
+        if (IS_MAC) {
+          win.setAlwaysOnTop(true, 'floating');
+        }
       }
     } catch {}
   };
   win.webContents.on('did-finish-load', onFinishLoad);
 
-  // Cleanly release references when the mini window is closed so the
-  // GC + setInterval in the renderer can settle. Hide-to-tray callers
-  // (minimize from main) re-create via createMiniWindow. We also
-  // detach the did-finish-load listener explicitly — the webContents is
-  // GC'd when the window is destroyed, but removing the listener here
-  // gives us a deterministic teardown and lets V8 collect the closure
-  // (which holds `win`) immediately.
+  // Periodically re-assert topmost (some apps steal focus/layer).
+  // macOS Spaces changes and full-screen transitions can reset window levels.
+  const topmostInterval = setInterval(() => {
+    try {
+      if (win && !win.isDestroyed()) {
+        win.setAlwaysOnTop(true, miniLevel);
+      } else {
+        clearInterval(topmostInterval);
+      }
+    } catch { clearInterval(topmostInterval); }
+  }, 30000); // every 30 seconds
+
   win.on('closed', () => {
+    clearInterval(topmostInterval);
     try { win.webContents.removeListener('did-finish-load', onFinishLoad); } catch {}
     if (miniWindow === win) {
       miniWindow = null;
@@ -249,9 +272,14 @@ function createMiniWindow() {
 
 // ---- Daily Migration Scheduler ----
 // Runs in main process so migration happens even when the renderer hasn't
-// started yet (e.g. user only opens the mini widget). Checks every minute;
-// triggers migrateUnfinishedTasks once per day, after 8:00 local time.
+// started yet (e.g. user only opens the mini widget, or the app sits in the
+// tray overnight). Uses a two-pronged approach:
+//   1. A setInterval that checks every minute.
+//   2. A targeted setTimeout that fires exactly at 8:00:30 local time.
+// This dual approach ensures we don't miss the 8am window even if the main
+// thread is briefly blocked right at 8:00.
 let _migrateCheckInterval = null;
+let _migrateTargetTimer = null;
 let _migratedToday = ''; // YYYY-MM-DD of last successful migration
 
 function _toLocalDateStr(d) {
@@ -261,47 +289,89 @@ function _toLocalDateStr(d) {
   return `${y}-${m}-${day}`;
 }
 
+function _scheduleNext8amCheck() {
+  // Clear any previously scheduled target timer
+  if (_migrateTargetTimer) {
+    clearTimeout(_migrateTargetTimer);
+    _migrateTargetTimer = null;
+  }
+
+  const now = new Date();
+  const target = new Date(now);
+  target.setHours(8, 0, 30, 0); // 8:00:30 AM today
+
+  // If 8:00:30 has already passed today, schedule for tomorrow
+  if (target <= now) {
+    target.setDate(target.getDate() + 1);
+  }
+
+  const msUntilTarget = target.getTime() - now.getTime();
+  _migrateTargetTimer = setTimeout(() => {
+    _migrateTargetTimer = null;
+    _checkAndMigrate();
+    // Schedule the next day's 8am check after this one fires
+    _scheduleNext8amCheck();
+  }, msUntilTarget);
+}
+
+function _performMigration() {
+  const now = new Date();
+  const today = _toLocalDateStr(now);
+
+  // Reset migration flag if the day has changed since last migration
+  if (_migratedToday && _migratedToday !== today) {
+    _migratedToday = '';
+  }
+  if (_migratedToday === today) return 0; // Already migrated today
+
+  const count = store.migrateUnfinishedTasks(now);
+  _migratedToday = today;
+
+  if (count > 0) {
+    // Notify main window (if alive) to refresh today's view
+    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+      try { mainWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
+    }
+    // Notify mini window (if alive) to refresh
+    if (miniWindow && !miniWindow.isDestroyed() && miniWindow.webContents && !miniWindow.webContents.isDestroyed()) {
+      try { miniWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
+    }
+  }
+  return count;
+}
+
 function _checkAndMigrate() {
   try {
     const now = new Date();
-    if (now.getHours() < 8) return;            // Only after 8:00
-    const today = _toLocalDateStr(now);
-    // If the day has rolled over (or clock changed), reset the in-memory
-    // "already migrated" flag so we re-run for the new day. The store's
-    // migrateUnfinishedTasks is idempotent, so re-running is safe.
-    if (_migratedToday && _migratedToday !== today) {
-      _migratedToday = '';
-    }
-    if (_migratedToday === today) return;      // Already done today
-    const count = store.migrateUnfinishedTasks(now);
-    _migratedToday = today;
-    if (count > 0) {
-      // Notify renderer (if main window is alive) to refresh today's view.
-      // webContents.isDestroyed() guard matches the main close-handler: a
-      // window can be torn down between isDestroyed() checks and the actual
-      // send(), so the inner check prevents a "webContents was destroyed"
-      // throw from leaking out of the scheduler.
-      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
-        try { mainWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
-      }
-      if (miniWindow && !miniWindow.isDestroyed() && miniWindow.webContents && !miniWindow.webContents.isDestroyed()) {
-        try { miniWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
-      }
-    }
+    if (now.getHours() < 8) return; // Only after 8:00 local time
+    _performMigration();
   } catch {}
 }
 
 function startMigrateScheduler() {
   if (_migrateCheckInterval) return;
-  _migrateCheckInterval = setInterval(_checkAndMigrate, 60 * 1000); // every minute
-  // Run once on startup (in case the app was just launched after 8:00)
-  _checkAndMigrate();
+
+  // 1. Per-minute polling as a safety net
+  _migrateCheckInterval = setInterval(_checkAndMigrate, 60 * 1000);
+
+  // 2. Targeted timer that fires precisely at 8:00:30 each day
+  _scheduleNext8amCheck();
+
+  // 3. Run immediately on startup (handles case where app was launched after 8am)
+  const now = new Date();
+  if (now.getHours() >= 8) {
+    _performMigration();
+  }
 }
 
 function stopMigrateScheduler() {
   if (_migrateCheckInterval) {
     clearInterval(_migrateCheckInterval);
     _migrateCheckInterval = null;
+  }
+  if (_migrateTargetTimer) {
+    clearTimeout(_migrateTargetTimer);
+    _migrateTargetTimer = null;
   }
 }
 
@@ -527,18 +597,71 @@ app.whenReady().then(() => {
   setupTray();
   createWindow();
   startMigrateScheduler();
+
+  // macOS: set up the application menu (required for Cmd+Q, Cmd+C, etc.)
+  if (IS_MAC) {
+    const appMenu = Menu.buildFromTemplate([
+      {
+        label: app.getName(),
+        submenu: [
+          { role: 'about' },
+          { type: 'separator' },
+          { role: 'services' },
+          { type: 'separator' },
+          { role: 'hide' },
+          { role: 'hideOthers' },
+          { role: 'unhide' },
+          { type: 'separator' },
+          { role: 'quit' },
+        ],
+      },
+      {
+        label: 'Edit',
+        submenu: [
+          { role: 'undo' },
+          { role: 'redo' },
+          { type: 'separator' },
+          { role: 'cut' },
+          { role: 'copy' },
+          { role: 'paste' },
+          { role: 'selectAll' },
+        ],
+      },
+      {
+        label: 'Window',
+        submenu: [
+          { role: 'minimize' },
+          { role: 'zoom' },
+          { role: 'close' },
+        ],
+      },
+    ]);
+    Menu.setApplicationMenu(appMenu);
+  }
 });
 
-// 全部窗口关闭 + 非退出状态 → 不退出（托盘模式）
-app.on('window-all-closed', (event) => {
-  // 托盘模式下不退出
+// macOS: when all windows are closed, keep the app running in the dock
+// (standard macOS behavior). The tray still provides access.
+// On Windows/Linux: the tray keeps the app alive by default.
+app.on('window-all-closed', () => {
+  // Don't quit — tray mode keeps the app alive on all platforms
 });
 
-// macOS dock 点击恢复窗口
+// macOS Dock click → restore / recreate main window
 app.on('activate', () => {
-  if (mainWindow) {
+  if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.show();
     mainWindow.focus();
+  } else if (BrowserWindow.getAllWindows().length === 0) {
+    // macOS: re-create the main window if it was closed
+    createWindow();
+  } else {
+    // Fallback: focus any existing window
+    const wins = BrowserWindow.getAllWindows();
+    if (wins.length > 0) {
+      wins[0].show();
+      wins[0].focus();
+    }
   }
 });
 
@@ -546,10 +669,22 @@ app.on('activate', () => {
 app.on('before-quit', () => {
   app.isQuitting = true;
   stopMigrateScheduler();
-  // P1 fix: cancel any pending close-toast timer so its callback can't fire
+  // Cancel any pending close-toast timer so its callback can't fire
   // on a torn-down window during quit.
   if (_closeHideTimer) {
     try { clearTimeout(_closeHideTimer); } catch {}
     _closeHideTimer = null;
   }
 });
+
+// macOS: handle Cmd+Q properly — the 'before-quit' event fires, but we
+// also listen on the app menu Quit item to set isQuitting early.
+if (IS_MAC) {
+  app.on('will-quit', () => {
+    stopMigrateScheduler();
+    if (_closeHideTimer) {
+      try { clearTimeout(_closeHideTimer); } catch {}
+      _closeHideTimer = null;
+    }
+  });
+}

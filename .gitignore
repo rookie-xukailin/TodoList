@@ -10,6 +10,7 @@ Thumbs.db
 *.png
 !assets/app-icon.png
 !assets/app-icon-256.png
+!assets/app-icon-512.png
 *.ico
 !assets/app-icon.ico
 *.bmp

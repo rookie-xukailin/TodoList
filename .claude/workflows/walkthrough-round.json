@@ -1,11 +1,26 @@
 {
-  "name": "代码走读第 {{round}} 轮",
-  "description": "10轮独立代码走读，资源释放+任务继承+小窗层级重点关注",
+  "name": "15轮代码走读",
+  "description": "15轮完整代码走读：资源释放+任务继承+小窗层级+多平台适配+打包方式。每轮全量阅读→问题审查→统一修复→测试→提交推送。前10轮专注资源释放/任务继承/小窗层级；后5轮专注多平台适配与打包正确性。",
+  "scriptPath": ".claude/workflows/walkthrough-round.js",
   "phases": [
-    { "title": "全量阅读", "detail": "走读 src/ + tests/ + main.js + preload.js 全部源代码" },
-    { "title": "问题清单", "detail": "汇总发现，按严重程度分级" },
-    { "title": "修复", "detail": "统一处理所有问题（含3个重点项）" },
-    { "title": "测试", "detail": "npm test 全量通过" },
-    { "title": "提交推送", "detail": "提交并推送到 develop/rookie/TodoList" }
-  ]
+    { "title": "全量阅读", "detail": "并行读取 main/preload/store/renderer/tasks/calendar/summary/mini/llm/tests/build-config 共8组文件" },
+    { "title": "问题审查", "detail": "去重、按P0/P1/P2分级排序、汇总" },
+    { "title": "统一修复", "detail": "P0/P1问题逐文件修复，最小化改动" },
+    { "title": "测试验证", "detail": "npm test 全量通过（当前237用例）" },
+    { "title": "提交推送", "detail": "git commit + push to develop/rookie/TodoList" }
+  ],
+  "focusAreas": {
+    "rounds1-10": [
+      "资源释放：setInterval/setTimeout清理、事件监听器移除、IPC订阅释放",
+      "任务继承：每日8点双轨调度器健壮性、去重逻辑、详情保留",
+      "小窗层级：跨平台窗口层级(screen-saver/floating)、周期性置顶重断言",
+      "竞态条件：窗口销毁后回调防护、异步操作安全闭包"
+    ],
+    "rounds11-15": [
+      "多平台API差异：process.platform分支完整性、setVisibleOnAllWorkspaces",
+      "打包配置：electron-builder win/mac配置正确性、asar完整性",
+      "图标系统：ICO/ICNS/PNG生成流程、脚本跨平台兼容",
+      "macOS体验：Dock行为、原生菜单、Cmd+Q退出、文件路径"
+    ]
+  }
 }

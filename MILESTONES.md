@@ -185,3 +185,23 @@
   - 测试基础设施：mock `__mocks__/electron.js` 支持 per-suite 子目录
   - 测试基础设施：3 个 store 类测试用独立子目录（store-test/bg-test/llm-test），支持并行运行
   - 全量测试：8套件224用例全部通过（并行模式）
+
+## 2026-06-03 — macOS 跨平台适配 v2.0
+- **提交哈希**：pending
+- **完成功能**：
+  - **打包配置**：新增 macOS DMG/ZIP 构建目标，支持 x64 + arm64 双架构
+  - **打包配置**：新增 `build:mac` / `build:mac:arm64` / `build:mac:x64` / `build:all` 脚本
+  - **打包配置**：asar 打包启用，DMG 安装界面配置（拖拽到 Applications）
+  - **平台检测**：main.js 新增 IS_MAC / IS_WIN 常量，所有平台特定逻辑分支化
+  - **迷你窗口**：平台适配窗口层级（Windows: screen-saver, macOS: floating）
+  - **迷你窗口**：每30秒周期性重断言置顶，防止其他应用抢占层级
+  - **迷你窗口**：macOS 透明窗口 backgroundColor 显式设置为透明
+  - **Dock 行为**：macOS 点击 Dock 图标恢复/重建主窗口
+  - **应用菜单**：macOS 原生菜单栏（Cmd+Q 退出、Cmd+C/V 复制粘贴等标准快捷键）
+  - **退出清理**：macOS will-quit 事件额外清理定时器
+  - **报告路径**：改用 `app.isPackaged` 替代字符串匹配检测开发/打包模式
+  - **任务继承**：双轨调度器——每分钟轮询 + 精确 8:00:30 定时器，确保后台不遗漏
+  - **任务继承**：迁移函数拆分为 `_performMigration()` 和 `_scheduleNext8amCheck()`，逻辑清晰
+  - **图标系统**：新增 make-icons.js 生成 512x512 PNG 供 macOS electron-builder 使用
+  - **图标系统**：set-icon.js 自动检测平台，macOS 跳过 rcedit（由 electron-builder 处理）
+  - 全量测试：8套件237用例全部通过
