@@ -10,8 +10,9 @@ contextBridge.exposeInMainWorld('api', {
   deleteTask: (id) => ipcRenderer.invoke('tasks:delete', id),
   updateTask: (id, fields) => ipcRenderer.invoke('tasks:update', id, fields),
   migrateTasks: () => ipcRenderer.invoke('tasks:migrate'),
-  exportToday: (tasks) => ipcRenderer.invoke('export:today', JSON.stringify(tasks)),
-  exportWeek: (tasks) => ipcRenderer.invoke('export:week', JSON.stringify(tasks)),
+  exportToday: (tasks, llmHtml) => ipcRenderer.invoke('export:today', JSON.stringify(tasks), llmHtml || null),
+  exportWeek: (tasks, llmHtml) => ipcRenderer.invoke('export:week', JSON.stringify(tasks), llmHtml || null),
+  exportAnalysis: (html) => ipcRenderer.invoke('export:analysis', html),
   getAllTaskDates: () => ipcRenderer.invoke('tasks:getAllDates'),
 
   // Summaries
@@ -35,4 +36,12 @@ contextBridge.exposeInMainWorld('api', {
   clearBackground: () => ipcRenderer.invoke('bg:clear'),
   getOpacity: () => ipcRenderer.invoke('bg:getOpacity'),
   setOpacity: (value) => ipcRenderer.invoke('bg:setOpacity', value),
+
+  // LLM
+  llmGetSettings: () => ipcRenderer.invoke('llm:getSettings'),
+  llmSaveSettings: (fields) => ipcRenderer.invoke('llm:saveSettings', fields),
+  llmTest: (url, key) => ipcRenderer.invoke('llm:test', url, key),
+  llmGenerate: (options) => ipcRenderer.invoke('llm:generate', options),
+  listReports: () => ipcRenderer.invoke('report:list'),
+  openReport: (type, name) => ipcRenderer.invoke('report:open', type, name),
 });

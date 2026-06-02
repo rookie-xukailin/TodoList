@@ -1,5 +1,7 @@
 // Main renderer - wires everything together
 
+// Main renderer - wires everything together
+
 function todayLocalStr() {
   const d = new Date();
   const y = String(d.getFullYear()).padStart(4, '0');
@@ -320,52 +322,264 @@ async function init() {
   // Migrate yesterday's unfinished tasks
   await window.api.migrateTasks();
 
-  // Export today button
-  document.getElementById('exportTodayBtn').addEventListener('click', async () => {
-    // Clean up any leftover edit overlays
-    document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
-    const tasks = await window.api.getTasksByDate(today);
-    if (tasks.length === 0) {
-      const msg = document.createElement('div');
-      msg.className = 'export-toast';
-      msg.textContent = '今日暂无任务';
-      document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 2000);
-      return;
+  // ─── LLM Settings Panel ───
+  const llmModal = document.getElementById('llmSettingsModal');
+  let llmSettings = await window.api.llmGetSettings();
+
+  // ─── LLM Status Indicator ───
+  function updateLLMStatus(online) {
+    const sidebar = document.querySelector('.sidebar-header .app-title');
+    if (!sidebar) return;
+    let dot = sidebar.querySelector('.llm-status-dot');
+    if (!dot) {
+      dot = document.createElement('span');
+      dot.className = 'llm-status-dot';
+      sidebar.appendChild(dot);
     }
-    try {
-      const path = await window.api.exportToday(tasks);
-      const msg = document.createElement('div');
-      msg.className = 'export-toast export-toast-ok';
-      msg.textContent = '已导出到桌面';
-      document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 3000);
-    } catch (e) {
-      const msg = document.createElement('div');
-      msg.className = 'export-toast export-toast-err';
-      msg.textContent = '导出失败：' + e.message;
-      document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 3000);
+    dot.className = 'llm-status-dot' + (online ? ' online' : '');
+    dot.title = online ? '已连接 LLM' : '未连接 LLM';
+  }
+  // Startup: default grey (unknown), only turn purple on successful connection
+  updateLLMStatus(false);
+
+  document.getElementById('settingsBtn').addEventListener('click', () => {
+    llmModal.style.display = 'flex';
+    document.getElementById('llmApiUrl').value = llmSettings.apiUrl || '';
+    document.getElementById('llmApiKey').value = llmSettings.apiKey || '';
+    const defaultDaily = '## 今日工作进展\n\n{{tasks}}\n\n## 风险与问题\n{{issues}}\n\n## 明日计划\n待定';
+    const defaultWeekly = '## 本周工作总结 ({{weekRange}})\n\n### 完成情况\n{{tasks}}\n\n### 数据统计\n{{stats}}\n\n### 下周计划\n待定';
+    document.getElementById('llmDailyTemplate').value = llmSettings.dailyTemplate || defaultDaily;
+    document.getElementById('llmWeeklyTemplate').value = llmSettings.weeklyTemplate || defaultWeekly;
+  });
+  document.getElementById('llmSettingsClose').addEventListener('click', () => { llmModal.style.display = 'none'; });
+  document.getElementById('llmSettingsModal').querySelector('.llm-settings-overlay').addEventListener('click', () => { llmModal.style.display = 'none'; });
+
+  document.getElementById('llmSaveBtn').addEventListener('click', async () => {
+    llmSettings = await window.api.llmSaveSettings({
+      apiUrl: document.getElementById('llmApiUrl').value,
+      apiKey: document.getElementById('llmApiKey').value,
+      dailyTemplate: document.getElementById('llmDailyTemplate').value,
+      weeklyTemplate: document.getElementById('llmWeeklyTemplate').value,
+    });
+    llmModal.style.display = 'none';
+    showToast('设置已保存', 'ok');
+  });
+
+  document.getElementById('llmTestBtn').addEventListener('click', async () => {
+    const btn = document.getElementById('llmTestBtn');
+    const orig = btn.textContent;
+    btn.textContent = '测试中...'; btn.disabled = true;
+    const timeout = setTimeout(() => { btn.textContent = orig; btn.disabled = false; showToast('连接超时(15s)', 'err'); }, 15000);
+    const r = await window.api.llmTest(
+      document.getElementById('llmApiUrl').value,
+      document.getElementById('llmApiKey').value
+    );
+    clearTimeout(timeout);
+    btn.textContent = r.ok ? '✓ 已连接' : '✗ 失败';
+    btn.disabled = false;
+    setTimeout(() => { btn.textContent = orig; }, 2000);
+    if (r.ok) {
+      updateLLMStatus(true);
+      showToast('连接成功', 'ok');
+    } else {
+      updateLLMStatus(false);
+      showToast('连接失败: ' + (r.error || '未知错误'), 'err');
     }
   });
 
-  // Export week report button
+  // ─── Progress bar (reusable) ───
+  function showProgress(stage, pct) {
+    let bar = document.getElementById('llm-progress-bar');
+    if (!bar) {
+      bar = document.createElement('div'); bar.id = 'llm-progress-bar'; bar.className = 'llm-progress-container';
+      bar.innerHTML = '<div class="llm-progress-track"><div class="llm-progress-fill"></div></div><span class="llm-progress-label">准备中...</span>';
+      document.body.appendChild(bar);
+    }
+    bar.querySelector('.llm-progress-label').textContent = stage;
+    bar.querySelector('.llm-progress-fill').style.width = pct + '%';
+    return bar;
+  }
+  function hideProgress() {
+    const bar = document.getElementById('llm-progress-bar');
+    if (bar) { bar.remove(); }
+  }
+
+  function showToast(text, type) {
+    const msg = document.createElement('div');
+    msg.className = 'export-toast' + (type === 'ok' ? ' export-toast-ok' : type === 'err' ? ' export-toast-err' : '');
+    msg.textContent = text.charAt(0).toUpperCase() + text.slice(1);
+    document.body.appendChild(msg);
+    setTimeout(() => { msg.style.opacity = 0; setTimeout(() => msg.remove(), 600); }, 3500);
+  }
+
+  function hasLLM() { return !!(llmSettings.apiUrl && llmSettings.apiKey); }
+
+  function buildTaskText(tasks, dateLabel) {
+    let text = dateLabel + '\n';
+    tasks.forEach((t, i) => {
+      text += `\n任务${i+1}：${t.title} (优先级:${t.priority||'P2'}, 进度:${t.progress??0}%)\n`;
+      if (t.details) {
+        try {
+          const d = JSON.parse(t.details);
+          if (d.completion) text += `  完成情况: ${d.completion}\n`;
+          if (d.deliverables) text += `  产出交付: ${d.deliverables}\n`;
+          if (d.issues) text += `  遇到的问题: ${d.issues}\n`;
+          if (d.followUp) text += `  后续跟进: ${d.followUp}\n`;
+          if (d.notes) text += `  备注: ${d.notes}\n`;
+        } catch {}
+      }
+    });
+    return text;
+  }
+
+  async function smartExport(tasks, template, dateLabel, fileName) {
+    if (!hasLLM() || !template) return null;
+    try {
+      const rawData = buildTaskText(tasks, dateLabel);
+      const total = tasks.length, completed = tasks.filter(t => (t.progress??0)===100).length;
+      const statsText = `共${total}项，完成${completed}项，完成率${total>0?Math.round(completed/total*100):0}%`;
+
+      // Build issues text safely
+      let issuesText = '';
+      tasks.forEach(t => {
+        try {
+          const d = JSON.parse(t.details || '{}');
+          if (d.issues) issuesText += (issuesText?'\n':'') + t.title + ': ' + d.issues;
+        } catch {}
+      });
+      if (!issuesText) issuesText = '无';
+
+      const userContent = (template || '')
+        .replace(/{{tasks}}/g, rawData)
+        .replace(/{{stats}}/g, statsText)
+        .replace(/{{total}}/g, String(total))
+        .replace(/{{completed}}/g, String(completed))
+        .replace(/{{date}}/g, dateLabel)
+        .replace(/{{weekRange}}/g, dateLabel)
+        .replace(/{{issues}}/g, issuesText);
+
+      showProgress('正在连接 AI...', 30);
+      const r = await window.api.llmGenerate({
+        systemPrompt: '你是工作汇报助手。根据任务数据按用户模板生成HTML汇报。只输出完整HTML代码，用微软雅黑。',
+        userContent,
+        opts: { temperature: 0.4, maxTokens: 4096 },
+      });
+      showProgress('AI 正在生成...', 70);
+      if (r.ok && r.text) {
+        updateLLMStatus(true);
+        const html = extractHTML(r.text);
+        showProgress('正在保存...', 90);
+        return { html };
+      }
+      updateLLMStatus(false);
+      throw new Error(r.error || '空响应');
+    } catch (e) {
+      hideProgress();
+      showToast('生成失败: ' + e.message, 'err');
+      return null;
+    }
+  }
+
+  function extractHTML(text) {
+    const m = text.match(/<!DOCTYPE html>[\s\S]*<\/html>/i);
+    return m ? m[0] : text;
+  }
+
+  // === Export today ===
+  document.getElementById('exportTodayBtn').addEventListener('click', async () => {
+    document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
+    const tasks = await window.api.getTasksByDate(today);
+    if (tasks.length === 0) { showToast('今日暂无任务'); return; }
+    const dateLabel = `${today} ${['日','一','二','三','四','五','六'][new Date().getDay()]}`;
+
+    if (hasLLM() && llmSettings.dailyTemplate) {
+      showProgress('正在收集数据...', 10);
+      const llmResult = await smartExport(tasks, llmSettings.dailyTemplate, dateLabel, 'today');
+      if (llmResult && llmResult.html) {
+        showProgress('正在保存...', 90);
+        const filePath = await window.api.exportToday(tasks, llmResult.html);
+        showProgress('完成', 100);
+        setTimeout(hideProgress, 1500);
+        showToast('已保存至 ' + filePath, 'ok');
+      } else {
+        try { const filePath = await window.api.exportToday(tasks); hideProgress(); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { hideProgress(); showToast('导出失败: '+e.message,'err'); }
+      }
+    } else {
+      try { const filePath = await window.api.exportToday(tasks); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { showToast('导出失败: '+e.message,'err'); }
+    }
+  });
+
+  // === Export week ===
   document.getElementById('exportWeekBtn').addEventListener('click', async () => {
     document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
     const tasks = await window.api.getTasksInRange(currentWeek.start, currentWeek.end);
-    if (tasks.length === 0) {
-      const msg = document.createElement('div'); msg.className = 'export-toast'; msg.textContent = '本周暂无任务'; document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 2000); return;
-    }
-    try {
-      const path = await window.api.exportWeek(tasks);
-      const msg = document.createElement('div'); msg.className = 'export-toast export-toast-ok'; msg.textContent = '周报已导出到桌面'; document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 3000);
-    } catch (e) {
-      const msg = document.createElement('div'); msg.className = 'export-toast export-toast-err'; msg.textContent = '导出失败：' + e.message; document.body.appendChild(msg);
-      setTimeout(() => msg.remove(), 3000);
+    if (tasks.length === 0) { showToast('本周暂无任务'); return; }
+    const dateLabel = `${currentWeek.start} ~ ${currentWeek.end}`;
+
+    if (hasLLM() && llmSettings.weeklyTemplate) {
+      showProgress('正在收集数据...', 10);
+      const llmResult = await smartExport(tasks, llmSettings.weeklyTemplate, dateLabel, 'week');
+      if (llmResult && llmResult.html) {
+        showProgress('正在保存...', 90);
+        const filePath = await window.api.exportWeek(tasks, llmResult.html);
+        showProgress('完成', 100);
+        setTimeout(hideProgress, 1500);
+        showToast('已保存至 ' + filePath, 'ok');
+      } else {
+        try { const filePath = await window.api.exportWeek(tasks); hideProgress(); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { hideProgress(); showToast('导出失败: '+e.message,'err'); }
+      }
+    } else {
+      try { const filePath = await window.api.exportWeek(tasks); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { showToast('导出失败: '+e.message,'err'); }
     }
   });
+
+  // === Analysis button ===
+  document.getElementById('llmAnalysisBtn').addEventListener('click', async () => {
+    const tasks = await window.api.getTasksInRange(currentWeek.start, currentWeek.end);
+    if (tasks.length === 0) { showToast('本周暂无任务'); return; }
+    if (!hasLLM()) { showToast('请先在 ⚙️ 中配置 LLM', 'err'); return; }
+
+    showProgress('正在收集数据...', 10);
+    const days = [...new Set(tasks.map(t => t.date))].sort();
+    let perDay = '';
+    days.forEach(d => {
+      const dt = tasks.filter(t => t.date === d);
+      perDay += `\n${d}: ${dt.length}项, 完成${dt.filter(t=>(t.progress??0)===100).length}项`;
+    });
+
+    const stuckMap = {};
+    tasks.forEach(t => { if ((t.progress??0)<100 && (t.progress??0)>0) { const k=t.title; if(!stuckMap[k])stuckMap[k]=[]; stuckMap[k].push({date:t.date,progress:t.progress}); } });
+    let stuckText = '';
+    Object.entries(stuckMap).forEach(([title,r])=>{ if(r.length>1) stuckText+=`\n- 「${title}」在 ${r.map(x=>x.date+'('+x.progress+'%)').join(', ')} 出现`; });
+    if (!stuckText) stuckText='\n本周无反复迁移的任务';
+
+    showProgress('正在连接 AI...', 30);
+    const systemPrompt = '你是工作数据分析师。请根据提供的任务数据生成一份完整的HTML分析报告。报告必须包含以下两个板块：\n\n## 板块1：效率趋势\n- 以表格展示本周每天的任务数量和完成数量\n- 指出效率最高的日期和最低的日期\n- 分析可能的原因\n\n## 板块2：卡点任务分析\n- 列出进度停滞、反复出现的任务\n- 分析可能的阻塞原因\n- 给出改进建议\n\n要求：使用微软雅黑字体，白色背景卡片布局，标题使用#4CAF50绿色，代码块用浅灰背景。只输出完整HTML，不要解释。';
+
+    const userContent = `本周（${currentWeek.start} ~ ${currentWeek.end}）任务数据：\n${perDay}\n\n任务总数：${tasks.length}项\n\n卡点任务：${stuckText}`;
+
+    const r = await window.api.llmGenerate({ systemPrompt, userContent, opts: { temperature: 0.5, maxTokens: 4096 } });
+
+    if (r.ok) {
+      updateLLMStatus(true);
+      showProgress('正在保存...', 90);
+      const filePath = await window.api.exportAnalysis(extractHTML(r.text));
+      showProgress('完成', 100);
+      setTimeout(hideProgress, 1500);
+      showToast('已保存至 ' + filePath, 'ok');
+      await summaryMgr.refresh();
+    } else {
+      updateLLMStatus(false);
+      hideProgress();
+      showToast('分析失败: ' + (r.error||'无响应'), 'err');
+    }
+  });
+
+  function nextSunday() {
+    const d = new Date(currentWeek.end + 'T00:00:00');
+    d.setDate(d.getDate() + 1);
+    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  }
 
   // Init data
   formatDateHeader(today);

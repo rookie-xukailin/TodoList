@@ -1092,6 +1092,23 @@ body.has-bg .bg-btn {
 .detail-copy-btn:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-light); }
 .detail-hint { font-size: 11px; color: var(--text-muted); }
 
+/* === Progress Bar === */
+.llm-progress-container {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%);
+  background: rgba(44,62,45,0.9); padding: 14px 24px; border-radius: 24px;
+  display: flex; align-items: center; gap: 12px; z-index: 99998;
+  min-width: 280px; box-shadow: 0 4px 16px rgba(0,0,0,0.2);
+}
+.llm-progress-track {
+  flex: 1; height: 4px; background: rgba(255,255,255,0.25);
+  border-radius: 2px; overflow: hidden;
+}
+.llm-progress-fill {
+  height: 100%; background: var(--accent); border-radius: 2px;
+  width: 0%; transition: width 0.4s ease;
+}
+.llm-progress-label { color: white; font-size: 12px; font-family: var(--font); white-space: nowrap; }
+
 /* === Export Toast === */
 .export-toast {
   position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%);
@@ -1122,6 +1139,79 @@ body.has-bg .bg-btn {
   color: var(--text-muted);
   opacity: 0.6;
 }
+
+/* === Settings Button === */
+/* === LLM Status Dot === */
+.llm-status-dot {
+  display: inline-block; width: 8px; height: 8px; border-radius: 50%;
+  margin-left: 6px; vertical-align: middle; cursor: default;
+  background: #D0D0D0; border: 1px solid #C0C0C0;
+  transition: all 0.3s;
+}
+.llm-status-dot.online { background: #7C6FF7; border-color: #6B5DE0; box-shadow: 0 0 4px rgba(124,111,247,0.5); }
+
+/* === LLM Settings Panel === */
+.llm-settings-modal {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  z-index: 9998; display: flex; align-items: center; justify-content: center;
+}
+.llm-settings-overlay {
+  position: absolute; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.4);
+}
+.llm-settings-card {
+  position: relative; background: white; border-radius: var(--radius);
+  box-shadow: 0 8px 32px rgba(0,0,0,0.2); width: 440px; max-width: 90vw;
+  max-height: 85vh; overflow-y: auto;
+}
+.llm-settings-header {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 14px 20px; font-size: 15px; font-weight: 600;
+  border-bottom: 1px solid var(--border);
+}
+.llm-settings-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+.llm-settings-body label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
+.llm-settings-body input, .llm-settings-body textarea {
+  padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
+  font-size: 13px; font-family: var(--font); outline: none;
+}
+.llm-settings-body input:focus, .llm-settings-body textarea:focus { border-color: var(--accent); }
+.llm-settings-body textarea { resize: vertical; min-height: 60px; }
+.llm-hint { font-weight: 400; font-size: 10px; color: var(--text-muted); margin-left: 6px; }
+.llm-settings-footer {
+  display: flex; justify-content: flex-end; gap: 8px;
+  padding: 12px 20px; border-top: 1px solid var(--border);
+}
+.llm-btn {
+  padding: 7px 18px; border: none; border-radius: 18px; cursor: pointer;
+  font-size: 13px; font-family: var(--font);
+}
+.llm-btn.test { background: #f0f0f0; color: var(--text-secondary); }
+.llm-btn.test:hover { background: #e0e0e0; }
+.llm-btn.save { background: var(--accent); color: white; }
+.llm-btn.save:hover { background: var(--accent-hover); }
+
+/* === LLM Analysis Result === */
+.llm-analysis-result {
+  margin-top: 12px;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border);
+  padding: 14px;
+  font-size: 13px;
+  line-height: 1.6;
+  color: var(--text-primary);
+  max-height: 400px;
+  overflow-y: auto;
+}
+
+/* === Report File Links === */
+.report-file-item, .history-file {
+  cursor: pointer; color: var(--accent); padding: 6px 9px;
+  border-radius: 6px; font-size: 12px; transition: background 0.15s;
+  text-decoration: none;
+}
+.report-file-item:hover, .history-file:hover { background: var(--accent-light); }
 
 /* === Scrollbar === */
 ::-webkit-scrollbar { width: 6px; }
