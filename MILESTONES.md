@@ -169,3 +169,19 @@
   - 左下角显示版本号 v1.0.0
   - 点✕关闭时托盘提示 toast（700ms 隐藏延迟）
   - 全量测试：7套件160用例全部通过
+
+## 2026-06-02 — 第3轮修复：深度资源释放与健壮性
+- **提交哈希**：pending
+- **完成功能**：
+  - LLM HTTP 响应体加 25MB 上限，防止恶意/异常服务器耗尽内存
+  - LLM request 用 Buffer.concat 替代字符串拼接，更高效且支持二进制
+  - LLM `settled` 守卫升级为 `settledResolve/settledReject`，避免双重 resolve/reject
+  - 迁移调度器在日期跨天后自动重置 `_migratedToday` 标志（处理系统时钟变化/跨天）
+  - 迁移调度器传入 `now` 给 store，避免两次 `new Date()` 之间的时钟漂移
+  - mini:getBounds 加 Number.isFinite 防御性校验
+  - mini:setBounds 加完整输入验证（NaN/对象类型/尺寸范围），防止异常数据
+  - renderer 的 LLM 测试按钮防重入（点击中再次点击忽略）
+  - renderer 的 LLM 测试结果重置 timer 跟踪到 `_resetTimer`，cleanup 释放
+  - 测试基础设施：mock `__mocks__/electron.js` 支持 per-suite 子目录
+  - 测试基础设施：3 个 store 类测试用独立子目录（store-test/bg-test/llm-test），支持并行运行
+  - 全量测试：8套件224用例全部通过（并行模式）

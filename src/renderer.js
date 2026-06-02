@@ -346,6 +346,12 @@ async function init() {
     // Clear any pending toast/progress timers
     hideAllToasts();
     hideProgress();
+    // Clear the LLM test result-reset timer if it exists
+    const llmBtn = document.getElementById('llmTestBtn');
+    if (llmBtn && llmBtn._resetTimer) {
+      try { clearTimeout(llmBtn._resetTimer); } catch {}
+      llmBtn._resetTimer = null;
+    }
   }
   window.addEventListener('beforeunload', _cleanupRenderer);
   window.addEventListener('pagehide', _cleanupRenderer);
@@ -395,17 +401,25 @@ async function init() {
 
   document.getElementById('llmTestBtn').addEventListener('click', async () => {
     const btn = document.getElementById('llmTestBtn');
+    if (btn.disabled) return; // already running, ignore re-clicks
     const orig = btn.textContent;
     btn.textContent = '测试中...'; btn.disabled = true;
-    const timeout = setTimeout(() => { btn.textContent = orig; btn.disabled = false; showToast('连接超时(15s)', 'err'); }, 15000);
+    let timeoutFired = false;
+    const timeout = setTimeout(() => {
+      timeoutFired = true;
+      btn.textContent = orig; btn.disabled = false; showToast('连接超时(15s)', 'err');
+    }, 15000);
     const r = await window.api.llmTest(
       document.getElementById('llmApiUrl').value,
       document.getElementById('llmApiKey').value
     );
     clearTimeout(timeout);
+    if (timeoutFired) return; // timeout already restored button state
     btn.textContent = r.ok ? '✓ 已连接' : '✗ 失败';
     btn.disabled = false;
-    setTimeout(() => { btn.textContent = orig; }, 2000);
+    const resetTimer = setTimeout(() => { btn.textContent = orig; }, 2000);
+    // Make sure cleanup pass can find and cancel this timer too
+    btn._resetTimer = resetTimer;
     if (r.ok) {
       updateLLMStatus(true);
       showToast('连接成功', 'ok');

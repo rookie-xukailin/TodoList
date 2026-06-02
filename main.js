@@ -243,8 +243,14 @@ function _checkAndMigrate() {
     const now = new Date();
     if (now.getHours() < 8) return;            // Only after 8:00
     const today = _toLocalDateStr(now);
+    // If the day has rolled over (or clock changed), reset the in-memory
+    // "already migrated" flag so we re-run for the new day. The store's
+    // migrateUnfinishedTasks is idempotent, so re-running is safe.
+    if (_migratedToday && _migratedToday !== today) {
+      _migratedToday = '';
+    }
     if (_migratedToday === today) return;      // Already done today
-    const count = store.migrateUnfinishedTasks();
+    const count = store.migrateUnfinishedTasks(now);
     _migratedToday = today;
     if (count > 0) {
       // Notify renderer (if main window is alive) to refresh today's view
@@ -387,14 +393,28 @@ ipcMain.handle('app:showMain', () => {
 // IPC: mini window position
 ipcMain.handle('mini:getBounds', () => {
   if (miniWindow && !miniWindow.isDestroyed()) {
-    return miniWindow.getBounds();
+    try {
+      const b = miniWindow.getBounds();
+      // Defensive: only return plain numeric values
+      if (b && Number.isFinite(b.x) && Number.isFinite(b.y) &&
+          Number.isFinite(b.width) && Number.isFinite(b.height)) {
+        return { x: b.x, y: b.y, width: b.width, height: b.height };
+      }
+    } catch {}
   }
   return null;
 });
 
 ipcMain.handle('mini:setBounds', (_event, bounds) => {
-  if (miniWindow && !miniWindow.isDestroyed()) {
-    miniWindow.setBounds(bounds);
+  if (miniWindow && !miniWindow.isDestroyed() && bounds && typeof bounds === 'object') {
+    // Validate the incoming bounds to avoid bad values that could move the
+    // window off-screen, NaN values, etc. The renderer normally sends only
+    // numeric fields, but we guard defensively.
+    const x = Number(bounds.x), y = Number(bounds.y);
+    const w = Number(bounds.width), h = Number(bounds.height);
+    if (![x, y, w, h].every(n => Number.isFinite(n))) return;
+    if (w < 50 || w > 4000 || h < 50 || h > 4000) return;
+    miniWindow.setBounds({ x, y, width: w, height: h });
   }
 });
 

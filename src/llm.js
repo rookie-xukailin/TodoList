@@ -3,6 +3,12 @@ const https = require('https');
 const http = require('http');
 const { URL } = require('url');
 
+// Cap the response body we buffer in memory. LLMs can return several MB of
+// generated HTML/text, and a misbehaving server (or man-in-the-middle) could
+// stream a far larger response. 25 MB is well above any realistic LLM HTML
+// report and well below what would exhaust renderer memory.
+const MAX_RESPONSE_BYTES = 25 * 1024 * 1024;
+
 function request(method, urlStr, headers, body, timeoutMs) {
   return new Promise((resolve, reject) => {
     let u;
@@ -14,23 +20,36 @@ function request(method, urlStr, headers, body, timeoutMs) {
       hostname: u.hostname, port: u.port || (u.protocol === 'https:' ? 443 : 80),
       path: u.pathname + u.search, method, headers, timeout: timeoutMs,
     }, (res) => {
-      let data = '';
-      res.on('data', c => { data += c.toString(); });
+      const chunks = [];
+      let received = 0;
+      res.on('data', (c) => {
+        received += c.length;
+        if (received > MAX_RESPONSE_BYTES) {
+          // Reject early; settle guard prevents double-settle.
+          if (typeof req.destroy === 'function') try { req.destroy(); } catch {}
+          try { res.destroy(); } catch {}
+          settledReject(new Error('Response too large (>25MB)'));
+          return;
+        }
+        chunks.push(c);
+      });
       res.on('end', () => {
         // Always release the socket so the agent can reuse it
-        res.resume();
+        try { res.resume(); } catch {}
+        if (settled) return;
         if (res.statusCode >= 400) {
-          return reject(new Error('HTTP ' + res.statusCode + ' ' + (res.statusMessage || '')));
+          return settledReject(new Error('HTTP ' + res.statusCode + ' ' + (res.statusMessage || '')));
         }
-        try { resolve(JSON.parse(data)); }
-        catch { reject(new Error('Non-JSON response from server (status ' + res.statusCode + ')')); }
+        try { settledResolve(Buffer.concat(chunks).toString('utf-8')); }
+        catch (e) { settledReject(new Error('Decode failed: ' + e.message)); }
       });
-      res.on('error', (err) => { try { res.destroy(); } catch {} ; reject(err); });
+      res.on('error', (err) => { try { res.destroy(); } catch {} ; settledReject(err); });
     });
     let settled = false;
-    const settle = (err) => { if (settled) return; settled = true; try { req.destroy(); } catch {} ; reject(err); };
-    req.on('error', (err) => settle(err));
-    req.on('timeout', () => settle(new Error('Request timed out (' + (timeoutMs/1000) + 's)')));
+    const settledResolve = (v) => { if (settled) return; settled = true; try { resolve(v); } catch {} };
+    const settledReject = (e) => { if (settled) return; settled = true; try { req.destroy(); } catch {} ; try { reject(e); } catch {} };
+    req.on('error', (err) => settledReject(err));
+    req.on('timeout', () => settledReject(new Error('Request timed out (' + (timeoutMs/1000) + 's)')));
     if (body) req.end(body); else req.end();
   });
 }
@@ -42,26 +61,33 @@ async function chat(apiUrl, apiKey, systemPrompt, userContent, opts) {
   return chatOpenAI(base, apiKey, systemPrompt, userContent, opts);
 }
 
+async function _safeJSON(text) {
+  try { return JSON.parse(text); }
+  catch { throw new Error('Non-JSON response from server'); }
+}
+
 async function chatOpenAI(base, apiKey, systemPrompt, userContent, opts) {
-  const r = await request('POST', base + '/chat/completions', {
+  const raw = await request('POST', base + '/chat/completions', {
     'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey,
   }, JSON.stringify({
     model: opts.model || 'gpt-4o-mini',
     messages: [{ role: 'system', content: systemPrompt }, { role: 'user', content: userContent }],
     temperature: opts.temperature ?? 0.3, max_tokens: opts.maxTokens || 4096,
   }), 60000);
+  const r = await _safeJSON(raw);
   if (r.error) throw new Error(r.error.message || 'API error');
   return (r.choices?.[0]?.message?.content || '').trim();
 }
 
 async function chatAnthropic(base, apiKey, systemPrompt, userContent, opts) {
-  const r = await request('POST', base + '/messages', {
+  const raw = await request('POST', base + '/messages', {
     'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey,
   }, JSON.stringify({
     model: opts.model || 'deepseek-chat', max_tokens: opts.maxTokens || 4096,
     system: systemPrompt, messages: [{ role: 'user', content: userContent }],
     temperature: opts.temperature ?? 0.3,
   }), 60000);
+  const r = await _safeJSON(raw);
   if (r.error) throw new Error(r.error.message || 'API error');
   const text = r.content?.[0]?.text || '';
   if (!text) throw new Error('Empty response from LLM');
@@ -73,17 +99,19 @@ async function testConnection(apiUrl, apiKey, isAnthropic) {
   try {
     if (isAnthropic) {
       // Send minimal ping
-      const r = await request('POST', base + '/messages', {
+      const raw = await request('POST', base + '/messages', {
         'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey,
       }, JSON.stringify({
         model: 'deepseek-chat', max_tokens: 5, system: 'Reply OK', messages: [{ role: 'user', content: 'hi' }],
         temperature: 0,
       }), 15000);
+      const r = await _safeJSON(raw);
       if (r.error) return { ok: false, error: r.error.message };
       return { ok: true };
     }
     // OpenAI path
-    const r = await request('GET', base + '/models', { 'Authorization': 'Bearer ' + apiKey }, null, 15000);
+    const raw = await request('GET', base + '/models', { 'Authorization': 'Bearer ' + apiKey }, null, 15000);
+    const r = await _safeJSON(raw);
     if (r.error) return { ok: false, error: r.error.message };
     return { ok: true };
   } catch (e) {

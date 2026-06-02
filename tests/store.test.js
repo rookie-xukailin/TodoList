@@ -2,13 +2,16 @@
 const fs = require('fs');
 const path = require('path');
 
+// Set the per-suite userData subdir BEFORE jest.mock('electron') is loaded,
+// so the manual mock in __mocks__/electron.js picks it up.
+process.env.MOCK_USERDATA_SUBDIR = 'store-test';
 jest.mock('electron');
 
 const Store = require('../src/store');
 
 describe('Store', () => {
   let store;
-  const mockUserData = path.join(__dirname, '..', '.test-data', 'test-user');
+  const mockUserData = path.join(__dirname, '..', '.test-data', 'store-test');
 
   beforeEach(() => {
     if (fs.existsSync(mockUserData)) {
@@ -18,8 +21,10 @@ describe('Store', () => {
   });
 
   afterAll(() => {
-    if (fs.existsSync(path.join(__dirname, '..', '.test-data'))) {
-      fs.rmSync(path.join(__dirname, '..', '.test-data'), { recursive: true, force: true });
+    // Clean only this test's subdir so parallel test suites (which may still
+    // hold files in sibling subdirs like .test-data/bg-test) aren't disturbed.
+    if (fs.existsSync(mockUserData)) {
+      try { fs.rmSync(mockUserData, { recursive: true, force: true }); } catch {}
     }
   });
 

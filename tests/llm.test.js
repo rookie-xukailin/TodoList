@@ -1,4 +1,7 @@
 // LLM integration tests
+// Set the per-suite userData subdir BEFORE jest.mock('electron') is loaded,
+// so the manual mock in __mocks__/electron.js picks it up.
+process.env.MOCK_USERDATA_SUBDIR = 'llm-test';
 jest.mock('electron');
 
 const Store = require('../src/store');

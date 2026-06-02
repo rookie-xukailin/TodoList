@@ -1,4 +1,7 @@
 // Unit tests for background image feature
+// Set the per-suite userData subdir BEFORE jest.mock('electron') is loaded,
+// so the manual mock in __mocks__/electron.js picks it up.
+process.env.MOCK_USERDATA_SUBDIR = 'bg-test';
 jest.mock('electron');
 
 const Store = require('../src/store');
@@ -7,7 +10,10 @@ const path = require('path');
 
 describe('Background Image', () => {
   let store;
-  const mockUserData = path.join(__dirname, '..', '.test-data', 'test-user');
+  // Use a unique subdirectory so background tests can run in parallel with
+  // store tests (which also use '.test-data/test-user') without one
+  // deleting the other's in-flight data.
+  const mockUserData = path.join(__dirname, '..', '.test-data', 'bg-test');
 
   beforeEach(() => {
     if (fs.existsSync(mockUserData)) {
@@ -17,8 +23,10 @@ describe('Background Image', () => {
   });
 
   afterAll(() => {
-    if (fs.existsSync(path.join(__dirname, '..', '.test-data'))) {
-      fs.rmSync(path.join(__dirname, '..', '.test-data'), { recursive: true, force: true });
+    // Clean only this test's subdir so parallel test suites (which may still
+    // hold files in sibling subdirs like .test-data/test-user) aren't disturbed.
+    if (fs.existsSync(mockUserData)) {
+      try { fs.rmSync(mockUserData, { recursive: true, force: true }); } catch {}
     }
   });
 
