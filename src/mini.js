@@ -77,43 +77,53 @@ miniApp.addEventListener('click', (e) => {
 // Drag logic
 let dragging = false;
 let dragSX = 0, dragSY = 0, dragBX = 0, dragBY = 0;
+// Bound once; cleaned up on pagehide/beforeunload so they don't fire on a
+// destroyed window/document and leak references.
+let _docMouseMove = null;
+let _docMouseUp = null;
 
 dragHandle.addEventListener('mousedown', async (e) => {
   dragging = true;
   dragSX = e.screenX;
   dragSY = e.screenY;
-  const b = await window.api.getMiniBounds();
-  if (b) {
-    dragBX = b.x;
-    dragBY = b.y;
-  }
+  try {
+    const b = await window.api.getMiniBounds();
+    if (b) {
+      dragBX = b.x;
+      dragBY = b.y;
+    }
+  } catch {}
   e.preventDefault();
   e.stopPropagation();
 });
 
-document.addEventListener('mousemove', (e) => {
+_docMouseMove = (e) => {
   if (!dragging) return;
   const dx = e.screenX - dragSX;
   const dy = e.screenY - dragSY;
   miniApp.style.transform = `translate(${dx}px, ${dy}px)`;
-});
+};
+document.addEventListener('mousemove', _docMouseMove);
 
-document.addEventListener('mouseup', async (e) => {
+_docMouseUp = async (e) => {
   if (!dragging) return;
   dragging = false;
   miniApp.style.transform = '';
   const dx = e.screenX - dragSX;
   const dy = e.screenY - dragSY;
-  const b = await window.api.getMiniBounds();
-  if (b && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
-    await window.api.setMiniBounds({
-      x: dragBX + dx,
-      y: dragBY + dy,
-      width: b.width,
-      height: b.height,
-    });
-  }
-});
+  try {
+    const b = await window.api.getMiniBounds();
+    if (b && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
+      await window.api.setMiniBounds({
+        x: dragBX + dx,
+        y: dragBY + dy,
+        width: b.width,
+        height: b.height,
+      });
+    }
+  } catch {}
+};
+document.addEventListener('mouseup', _docMouseUp);
 
 // Init
 let _miniInterval = null;
@@ -127,6 +137,19 @@ function _cleanupMini() {
     clearInterval(_miniInterval);
     _miniInterval = null;
   }
+  // Detach the document-level mousemove/mouseup so the document can be GC'd
+  // and stale drags don't fire on a destroyed window.
+  if (_docMouseMove) {
+    try { document.removeEventListener('mousemove', _docMouseMove); } catch {}
+    _docMouseMove = null;
+  }
+  if (_docMouseUp) {
+    try { document.removeEventListener('mouseup', _docMouseUp); } catch {}
+    _docMouseUp = null;
+  }
+  // Reset any in-progress drag state so a re-opened window starts clean.
+  dragging = false;
+  try { miniApp.style.transform = ''; } catch {}
   // Remove IPC listener so the wrapper in preload.js releases its reference
   if (typeof _unsubscribeMigrated === 'function') {
     try { _unsubscribeMigrated(); } catch {}

@@ -199,6 +199,10 @@ async function init() {
   let cropState = { x: 0, y: 0, w: 0, h: 0 };
   let dragMode = null;
   let dragStart = { x: 0, y: 0, bx: 0, by: 0, bw: 0, bh: 0 };
+  // Module-scope refs for the document-level crop listeners so cleanup can
+  // detach them on page unload.
+  let _cropMoveHandler = null;
+  let _cropUpHandler = null;
 
   function showCropModal(dataUrl) {
     cropModal.classList.remove('hidden');
@@ -270,7 +274,8 @@ async function init() {
     });
   });
 
-  document.addEventListener('mousemove', (e) => {
+  // Bind once at module level; keep references so cleanup can detach.
+  _cropMoveHandler = (e) => {
     if (!dragMode || !cropImage) return;
     const pos = getPos(e);
     let { bx, by, bw, bh } = dragStart;
@@ -288,9 +293,11 @@ async function init() {
       if (dir.includes('n')) { const nh = Math.max(4, Math.min(by + bh - 40, by + dy)); bh = by + bh - nh; by = nh; }
     }
     setCropBox(bx, by, bw, bh);
-  });
+  };
+  document.addEventListener('mousemove', _cropMoveHandler);
 
-  document.addEventListener('mouseup', () => { dragMode = null; });
+  _cropUpHandler = () => { dragMode = null; };
+  document.addEventListener('mouseup', _cropUpHandler);
 
   // Crop modal buttons
   document.getElementById('cropCancelBtn').addEventListener('click', hideCropModal);
@@ -342,6 +349,23 @@ async function init() {
     if (typeof _unsubscribeMigrated === 'function') {
       try { _unsubscribeMigrated(); } catch {}
       _unsubscribeMigrated = null;
+    }
+    // Detach document-level crop drag listeners.
+    if (typeof _cropMoveHandler === 'function') {
+      try { document.removeEventListener('mousemove', _cropMoveHandler); } catch {}
+      _cropMoveHandler = null;
+    }
+    if (typeof _cropUpHandler === 'function') {
+      try { document.removeEventListener('mouseup', _cropUpHandler); } catch {}
+      _cropUpHandler = null;
+    }
+    dragMode = null;
+    // Detach the task progress-bar document drag listeners.
+    if (taskManager && typeof taskManager.unbindGlobalDrag === 'function') {
+      try { taskManager.unbindGlobalDrag(); } catch {}
+    }
+    if (taskManager && typeof taskManager.cancelPendingTimers === 'function') {
+      try { taskManager.cancelPendingTimers(); } catch {}
     }
     // Clear any pending toast/progress timers
     hideAllToasts();

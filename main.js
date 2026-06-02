@@ -144,12 +144,18 @@ function createWindow() {
   mainWindow.on('close', (event) => {
     if (!app.isQuitting) {
       event.preventDefault();
-      // Show toast first, THEN hide window after user can read it
-      try { mainWindow.webContents.executeJavaScript(
-        "var t=document.createElement('div');t.className='tray-toast';t.textContent='已隐藏到系统托盘，双击图标可重新打开';document.body.appendChild(t);setTimeout(function(){t.style.opacity=0;setTimeout(function(){t.remove();},600)},3500);"
-      ); } catch {}
-      // Capture local ref so we don't act on a different window after re-create.
+      // Show toast first, THEN hide window after user can read it. Guard
+      // the webContents call — the window can be torn down before the
+      // microtask runs, leaving webContents detached.
       const win = mainWindow;
+      try {
+        if (win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
+          win.webContents.executeJavaScript(
+            "var t=document.createElement('div');t.className='tray-toast';t.textContent='已隐藏到系统托盘，双击图标可重新打开';document.body.appendChild(t);setTimeout(function(){t.style.opacity=0;setTimeout(function(){t.remove();},600)},3500);"
+          );
+        }
+      } catch {}
+      // Capture local ref so we don't act on a different window after re-create.
       setTimeout(() => {
         try { if (win && !win.isDestroyed()) win.hide(); } catch {}
       }, 700);

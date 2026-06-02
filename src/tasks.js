@@ -285,7 +285,12 @@ class TaskManager {
         card.querySelectorAll('textarea').forEach(t => {
           details[t.dataset.field] = t.value;
         });
-        window.api.updateTask(id, { details: JSON.stringify(details) });
+        // Guard against the window being torn down mid-save. IPC invoke is
+        // an async Promise; if the window is destroyed the call can still
+        // resolve into a detached callback. Swallow the throw.
+        try {
+          window.api.updateTask(id, { details: JSON.stringify(details) }).catch(() => {});
+        } catch {}
         // Update the 📋 dot indicator
         const item = self.container.querySelector(`.task-item[data-id="${id}"]`);
         if (item) {
@@ -317,12 +322,35 @@ class TaskManager {
             text += '\n\n[' + labelMap[key] + ']\n' + ta.value.trim();
           }
         });
+        // Track the reset timer on the button so it can be cancelled if the
+        // window/page is torn down before the 2-second reset fires.
+        if (btn._copyResetTimer) {
+          try { clearTimeout(btn._copyResetTimer); } catch {}
+          btn._copyResetTimer = null;
+        }
         navigator.clipboard.writeText(text).then(() => {
           btn.textContent = '已复制';
-          setTimeout(() => { btn.textContent = '复制详情'; }, 2000);
-        });
+          btn._copyResetTimer = setTimeout(() => {
+            try { btn.textContent = '复制详情'; } catch {}
+            btn._copyResetTimer = null;
+          }, 2000);
+        }).catch(() => {});
       });
     });
+  }
+
+  // Release all per-render timers the tasks module created (copy-reset).
+  // The document-level drag listeners are released separately by
+  // unbindGlobalDrag(). Called before page unload.
+  cancelPendingTimers() {
+    if (this.container) {
+      this.container.querySelectorAll('[data-action="copy-detail"]').forEach(btn => {
+        if (btn._copyResetTimer) {
+          try { clearTimeout(btn._copyResetTimer); } catch {}
+          btn._copyResetTimer = null;
+        }
+      });
+    }
   }
 
   // Global drag handlers (attached by renderer or here via document)
@@ -331,7 +359,7 @@ class TaskManager {
     if (this._globalBound) return;
     this._globalBound = true;
 
-    document.addEventListener('mousemove', (e) => {
+    this._docDragMove = (e) => {
       if (!self._dragId || !self._dragFill || !self._dragText) return;
       const bar = self._dragFill.closest('.task-progress-bar');
       if (!bar) return;
@@ -343,21 +371,43 @@ class TaskManager {
       self._dragFill.style.background = color;
       self._dragText.textContent = snap + '%';
       self._dragText.style.color = color;
-    });
+    };
+    document.addEventListener('mousemove', this._docDragMove);
 
-    document.addEventListener('mouseup', async () => {
+    this._docDragUp = async () => {
       if (!self._dragId) return;
       const pctText = self._dragText ? self._dragText.textContent : '0%';
       const pct = parseInt(pctText) || 0;
       const id = self._dragId;
+      // Clear drag refs BEFORE the await so a re-render or page-unload during
+      // the await doesn't leave stale DOM nodes referenced.
       self._dragId = null;
       self._dragFill = null;
       self._dragText = null;
+      try {
+        await window.api.setProgress(id, pct);
+        if (self.onDataChange) self.onDataChange();
+        await self.load(self.currentDate, self.editable, self.emptyMsg);
+      } catch {}
+    };
+    document.addEventListener('mouseup', this._docDragUp);
+  }
 
-      await window.api.setProgress(id, pct);
-      if (self.onDataChange) self.onDataChange();
-      await self.load(self.currentDate, self.editable, self.emptyMsg);
-    });
+  // Release document-level drag listeners; call before page unload so the
+  // document can be GC'd and stale drags don't fire on a destroyed window.
+  unbindGlobalDrag() {
+    if (this._docDragMove) {
+      try { document.removeEventListener('mousemove', this._docDragMove); } catch {}
+      this._docDragMove = null;
+    }
+    if (this._docDragUp) {
+      try { document.removeEventListener('mouseup', this._docDragUp); } catch {}
+      this._docDragUp = null;
+    }
+    this._globalBound = false;
+    this._dragId = null;
+    this._dragFill = null;
+    this._dragText = null;
   }
 }
 

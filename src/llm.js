@@ -23,6 +23,7 @@ function request(method, urlStr, headers, body, timeoutMs) {
       const chunks = [];
       let received = 0;
       res.on('data', (c) => {
+        if (settled) return; // response cancelled, drop late data
         received += c.length;
         if (received > MAX_RESPONSE_BYTES) {
           // Reject early; settle guard prevents double-settle.

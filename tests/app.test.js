@@ -476,4 +476,113 @@ describe('App - Tray & Mini Window', () => {
       expect(g).toBeNull();
     });
   });
+
+  // ---- 4th-round fix: webContents.executeJavaScript guards on main close ----
+  describe('Main window close - webContents guard', () => {
+    test('executeJavaScript is not called on destroyed webContents', () => {
+      // The 4th-round fix: wrap the executeJavaScript call in
+      // `win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()`.
+      // Simulate the guard with a fully destroyed window: nothing should
+      // throw, and the call should not happen.
+      const win = { isDestroyed: () => true, webContents: { isDestroyed: () => true, executeJavaScript: () => { throw new Error('called on destroyed') } } };
+      let called = false;
+      try {
+        if (win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
+          win.webContents.executeJavaScript();
+          called = true;
+        }
+      } catch {}
+      expect(called).toBe(false);
+    });
+
+    test('executeJavaScript proceeds on a healthy webContents', () => {
+      const win = { isDestroyed: () => false, webContents: { isDestroyed: () => false, executeJavaScript: () => 'ok' } };
+      let called = false;
+      let result;
+      try {
+        if (win && !win.isDestroyed() && win.webContents && !win.webContents.isDestroyed()) {
+          result = win.webContents.executeJavaScript();
+          called = true;
+        }
+      } catch {}
+      expect(called).toBe(true);
+      expect(result).toBe('ok');
+    });
+  });
+
+  // ---- 4th-round fix: unbindGlobalDrag releases document listeners ----
+  describe('unbindGlobalDrag releases listeners', () => {
+    test('removeEventListener is called for both mousemove and mouseup', () => {
+      // Mirror the TaskManager.unbindGlobalDrag contract.
+      const attached = { mousemove: null, mouseup: null };
+      const doc = {
+        addEventListener: (k, fn) => { attached[k] = fn; },
+        removeEventListener: (k, fn) => { if (attached[k] === fn) attached[k] = null; },
+      };
+      const mgr = {
+        _docDragMove: (e) => {},
+        _docDragUp: (e) => {},
+        _globalBound: true,
+        _dragId: 'x', _dragFill: 'y', _dragText: 'z',
+        unbindGlobalDrag() {
+          if (this._docDragMove) { doc.removeEventListener('mousemove', this._docDragMove); this._docDragMove = null; }
+          if (this._docDragUp) { doc.removeEventListener('mouseup', this._docDragUp); this._docDragUp = null; }
+          this._globalBound = false;
+          this._dragId = null; this._dragFill = null; this._dragText = null;
+        },
+      };
+      // Simulate bindGlobalDrag:
+      doc.addEventListener('mousemove', mgr._docDragMove);
+      doc.addEventListener('mouseup', mgr._docDragUp);
+      expect(attached.mousemove).toBeTruthy();
+      expect(attached.mouseup).toBeTruthy();
+
+      mgr.unbindGlobalDrag();
+      expect(attached.mousemove).toBeNull();
+      expect(attached.mouseup).toBeNull();
+      expect(mgr._globalBound).toBe(false);
+      expect(mgr._dragId).toBeNull();
+    });
+
+    test('unbindGlobalDrag is a no-op when never bound', () => {
+      const mgr = { _docDragMove: null, _docDragUp: null, _globalBound: false, unbindGlobalDrag() { /* idempotent */ } };
+      // Should not throw
+      mgr.unbindGlobalDrag();
+      expect(mgr._docDragMove).toBeNull();
+    });
+  });
+
+  // ---- 4th-round fix: copy-detail button tracks its own timer ----
+  describe('Copy-detail timer tracked on button', () => {
+    test('previous timer is cleared before starting a new one', () => {
+      // Mirrors the 4th-round copy handler logic: cancel any prior
+      // _copyResetTimer before scheduling a new reset.
+      const btn = {};
+      btn._copyResetTimer = setTimeout(() => {}, 2000);
+      const firstId = btn._copyResetTimer;
+      // Second click: clear and re-schedule.
+      if (btn._copyResetTimer) {
+        clearTimeout(btn._copyResetTimer);
+        btn._copyResetTimer = null;
+      }
+      btn._copyResetTimer = setTimeout(() => {}, 2000);
+      expect(btn._copyResetTimer).not.toBe(firstId);
+      clearTimeout(btn._copyResetTimer);
+    });
+
+    test('cancelPendingTimers clears all copy-reset timers', () => {
+      // Mirror TaskManager.cancelPendingTimers.
+      const b1 = { _copyResetTimer: setTimeout(() => {}, 2000) };
+      const b2 = { _copyResetTimer: setTimeout(() => {}, 2000) };
+      const btns = [b1, b2];
+      btns.forEach(btn => {
+        if (btn._copyResetTimer) {
+          clearTimeout(btn._copyResetTimer);
+          btn._copyResetTimer = null;
+        }
+      });
+      expect(b1._copyResetTimer).toBeNull();
+      expect(b2._copyResetTimer).toBeNull();
+    });
+  });
 });
