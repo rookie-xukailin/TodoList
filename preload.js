@@ -8,7 +8,7 @@ const _subscriptions = new Map();
 function _makeOn(channel, cleanupKey) {
   return (handler) => {
     const wrapped = (_event, payload) => {
-      try { handler(payload); } catch {}
+      try { handler(payload); } catch (e) { console.error('IPC handler error:', channel, e); }
     };
     ipcRenderer.on(channel, wrapped);
     if (!_subscriptions.has(cleanupKey)) _subscriptions.set(cleanupKey, []);
@@ -19,6 +19,7 @@ function _makeOn(channel, cleanupKey) {
       if (list) {
         const i = list.findIndex(e => e.channel === channel && e.wrapped === wrapped);
         if (i !== -1) list.splice(i, 1);
+        if (list.length === 0) _subscriptions.delete(cleanupKey);
       }
     };
   };

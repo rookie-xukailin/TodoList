@@ -10,6 +10,28 @@ export const meta = {
   ],
 }
 
+// Schema for structured findings output — MUST be defined before use
+const FINDINGS_SCHEMA = {
+  type: 'object',
+  properties: {
+    findings: {
+      type: 'array',
+      items: {
+        type: 'object',
+        properties: {
+          severity: { type: 'string', enum: ['P0', 'P1', 'P2'] },
+          file: { type: 'string' },
+          line: { type: 'number' },
+          description: { type: 'string' },
+          suggestion: { type: 'string' },
+        },
+        required: ['severity', 'file', 'line', 'description', 'suggestion'],
+      },
+    },
+  },
+  required: ['findings'],
+}
+
 // Each file group is read by a dedicated agent, all in parallel.
 const FILE_GROUPS = [
   {
@@ -151,24 +173,3 @@ return {
   findings: unique.map(f => `[${f.severity}] ${f.file}:${f.line} — ${f.description}`),
 }
 
-// Schema for structured findings output
-const FINDINGS_SCHEMA = {
-  type: 'object',
-  properties: {
-    findings: {
-      type: 'array',
-      items: {
-        type: 'object',
-        properties: {
-          severity: { type: 'string', enum: ['P0', 'P1', 'P2'] },
-          file: { type: 'string' },
-          line: { type: 'number' },
-          description: { type: 'string' },
-          suggestion: { type: 'string' },
-        },
-        required: ['severity', 'file', 'line', 'description', 'suggestion'],
-      },
-    },
-  },
-  required: ['findings'],
-}

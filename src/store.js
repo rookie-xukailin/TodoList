@@ -14,9 +14,9 @@ class Store {
       if (fs.existsSync(this.dataPath)) {
         const raw = fs.readFileSync(this.dataPath, 'utf-8');
         this.data = JSON.parse(raw);
-        if (!this.data.tasks) this.data.tasks = [];
-        if (!this.data.summaries) this.data.summaries = [];
-        if (!this.data.settings) this.data.settings = {};
+        if (!Array.isArray(this.data.tasks)) this.data.tasks = [];
+        if (!Array.isArray(this.data.summaries)) this.data.summaries = [];
+        if (!this.data.settings || typeof this.data.settings !== 'object') this.data.settings = {};
       }
     } catch (e) {
       // P0 fix: If data.json exists but is corrupted, back it up before
@@ -35,8 +35,10 @@ class Store {
   }
 
   _save() {
+    // mkdirSync with recursive:true is a no-op if dir exists, so skip the
+    // existsSync check to avoid TOCTOU races.
     const dir = path.dirname(this.dataPath);
-    if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+    fs.mkdirSync(dir, { recursive: true });
     // P0 fix: write atomically via a tmp file + rename to avoid corrupting
     // data.json if the process is killed mid-write. fs.writeFileSync is not
     // atomic — a power loss or crash partway through can leave the file
@@ -178,7 +180,7 @@ class Store {
 
   // --- Summaries ---
   getSummaries() {
-    return this.data.summaries.sort(
+    return [...this.data.summaries].sort(
       (a, b) => new Date(b.generatedAt) - new Date(a.generatedAt)
     );
   }

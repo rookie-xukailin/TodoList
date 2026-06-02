@@ -12,14 +12,25 @@ class TaskManager {
     this._dragFill = null;
     this._dragText = null;
     this._editingId = null;
+    this._loading = false;
+    this._copyTimers = new Set();
   }
 
   async load(date, editable, emptyMsg) {
-    this.currentDate = date;
-    this.editable = editable !== false;
-    this.emptyMsg = emptyMsg || '今天还没有计划，添加一个吧';
-    this.tasks = await window.api.getTasksByDate(date);
-    this.render();
+    // Serialise loads — return the in-flight promise so callers wait.
+    if (this._loadPromise) return this._loadPromise;
+    this._loadPromise = (async () => {
+      try {
+        this.currentDate = date;
+        this.editable = editable !== false;
+        this.emptyMsg = emptyMsg || '今天还没有计划，添加一个吧';
+        this.tasks = await window.api.getTasksByDate(date);
+        this.render();
+      } finally {
+        this._loadPromise = null;
+      }
+    })();
+    return this._loadPromise;
   }
 
   _progress(t) {
@@ -192,14 +203,15 @@ class TaskManager {
     input.focus();
     input.select();
 
-    const done = () => { if (modal.parentNode) modal.remove(); this._editingId = null; };
+    const done = () => { if (modal.parentNode) modal.remove(); };
 
     const save = (e) => {
       if (e) e.stopPropagation();
       const newTitle = input.value.trim();
       const newPriority = selectEl.value;
-      if (!newTitle) { done(); return; }
+      if (!newTitle) { done(); this._editingId = null; return; }
       done();
+      this._editingId = null;
       window.api.updateTask(id, { title: newTitle, priority: newPriority }).then(() => {
         if (this.onDataChange) this.onDataChange();
         this.load(this.currentDate, this.editable, this.emptyMsg);
@@ -209,6 +221,7 @@ class TaskManager {
     const cancel = (e) => {
       if (e) e.stopPropagation();
       done();
+      this._editingId = null;
     };
 
     saveBtn.addEventListener('click', save);
@@ -326,14 +339,18 @@ class TaskManager {
         // window/page is torn down before the 2-second reset fires.
         if (btn._copyResetTimer) {
           try { clearTimeout(btn._copyResetTimer); } catch {}
+          self._copyTimers.delete(btn._copyResetTimer);
           btn._copyResetTimer = null;
         }
         navigator.clipboard.writeText(text).then(() => {
           btn.textContent = '已复制';
-          btn._copyResetTimer = setTimeout(() => {
+          const tid = setTimeout(() => {
             try { btn.textContent = '复制详情'; } catch {}
+            self._copyTimers.delete(tid);
             btn._copyResetTimer = null;
           }, 2000);
+          btn._copyResetTimer = tid;
+          self._copyTimers.add(tid);
         }).catch(() => {});
       });
     });
@@ -343,6 +360,13 @@ class TaskManager {
   // The document-level drag listeners are released separately by
   // unbindGlobalDrag(). Called before page unload.
   cancelPendingTimers() {
+    if (this._copyTimers) {
+      for (const tid of this._copyTimers) {
+        try { clearTimeout(tid); } catch {}
+      }
+      this._copyTimers.clear();
+    }
+    // Also clear any DOM-attached timers (belt-and-suspenders)
     if (this.container) {
       this.container.querySelectorAll('[data-action="copy-detail"]').forEach(btn => {
         if (btn._copyResetTimer) {

@@ -100,7 +100,7 @@ function setupTray() {
       label: '显示主窗口',
       click: () => {
         if (miniWindow && !miniWindow.isDestroyed()) miniWindow.hide();
-        if (mainWindow) {
+        if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.show();
           mainWindow.focus();
         }
@@ -120,7 +120,7 @@ function setupTray() {
 
   // 双击托盘图标 → 显示主窗口
   tray.on('double-click', () => {
-    if (mainWindow) {
+    if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();
       mainWindow.focus();
     }
@@ -665,26 +665,13 @@ app.on('activate', () => {
   }
 });
 
-// 确保退出时清理
+// 确保退出时清理 — before-quit 在所有平台上始终触发;
+// will-quit 仅作补充(已在 before-quit 中完成清理，无需重复)。
 app.on('before-quit', () => {
   app.isQuitting = true;
   stopMigrateScheduler();
-  // Cancel any pending close-toast timer so its callback can't fire
-  // on a torn-down window during quit.
   if (_closeHideTimer) {
     try { clearTimeout(_closeHideTimer); } catch {}
     _closeHideTimer = null;
   }
 });
-
-// macOS: handle Cmd+Q properly — the 'before-quit' event fires, but we
-// also listen on the app menu Quit item to set isQuitting early.
-if (IS_MAC) {
-  app.on('will-quit', () => {
-    stopMigrateScheduler();
-    if (_closeHideTimer) {
-      try { clearTimeout(_closeHideTimer); } catch {}
-      _closeHideTimer = null;
-    }
-  });
-}

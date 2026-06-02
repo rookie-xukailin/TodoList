@@ -55,7 +55,7 @@ function request(method, urlStr, headers, body, timeoutMs) {
   });
 }
 
-async function chat(apiUrl, apiKey, systemPrompt, userContent, opts) {
+async function chat(apiUrl, apiKey, systemPrompt, userContent, opts = {}) {
   const base = apiUrl.replace(/\/+$/, '');
   const isAnthropic = base.includes('/anthropic');
   if (isAnthropic) return chatAnthropic(base, apiKey, systemPrompt, userContent, opts);
@@ -64,7 +64,10 @@ async function chat(apiUrl, apiKey, systemPrompt, userContent, opts) {
 
 async function _safeJSON(text) {
   try { return JSON.parse(text); }
-  catch { throw new Error('Non-JSON response from server'); }
+  catch (e) {
+    const preview = (text || '').length > 200 ? (text || '').slice(0, 200) + '...' : (text || '');
+    throw new Error('Non-JSON response: ' + e.message + '. Preview: ' + preview);
+  }
 }
 
 async function chatOpenAI(base, apiKey, systemPrompt, userContent, opts) {
@@ -84,7 +87,7 @@ async function chatAnthropic(base, apiKey, systemPrompt, userContent, opts) {
   const raw = await request('POST', base + '/messages', {
     'Content-Type': 'application/json', 'Authorization': 'Bearer ' + apiKey,
   }, JSON.stringify({
-    model: opts.model || 'deepseek-chat', max_tokens: opts.maxTokens || 4096,
+    model: opts.model || 'claude-sonnet-4-20250514', max_tokens: opts.maxTokens || 4096,
     system: systemPrompt, messages: [{ role: 'user', content: userContent }],
     temperature: opts.temperature ?? 0.3,
   }), 60000);

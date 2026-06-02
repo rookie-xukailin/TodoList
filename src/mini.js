@@ -74,13 +74,13 @@ miniApp.addEventListener('click', (e) => {
   e.stopPropagation();
 });
 
-// Drag logic
+// Drag logic — pointer capture prevents stuck-drag when mouse is released
+// outside the mini window (the pointer is tiny so this is easy to trigger).
 let dragging = false;
 let dragSX = 0, dragSY = 0, dragBX = 0, dragBY = 0;
-// Bound once; cleaned up on pagehide/beforeunload so they don't fire on a
-// destroyed window/document and leak references.
 let _docMouseMove = null;
 let _docMouseUp = null;
+let _dragLostCapture = null;
 
 dragHandle.addEventListener('mousedown', async (e) => {
   dragging = true;
@@ -88,14 +88,33 @@ dragHandle.addEventListener('mousedown', async (e) => {
   dragSY = e.screenY;
   try {
     const b = await window.api.getMiniBounds();
-    if (b) {
-      dragBX = b.x;
-      dragBY = b.y;
-    }
+    if (b) { dragBX = b.x; dragBY = b.y; }
   } catch {}
+  try { dragHandle.setPointerCapture(e.pointerId || 0); } catch {}
   e.preventDefault();
   e.stopPropagation();
 });
+
+_dragLostCapture = () => { if (dragging) endDrag(0, 0); };
+dragHandle.addEventListener('lostpointercapture', _dragLostCapture);
+
+function endDrag(screenX, screenY) {
+  if (!dragging) return;
+  dragging = false;
+  miniApp.style.transform = '';
+  const dx = screenX - dragSX;
+  const dy = screenY - dragSY;
+  if (Math.abs(dx) > 2 || Math.abs(dy) > 2) {
+    window.api.getMiniBounds().then(b => {
+      if (b) {
+        window.api.setMiniBounds({
+          x: dragBX + dx, y: dragBY + dy,
+          width: b.width, height: b.height,
+        }).catch(() => {});
+      }
+    }).catch(() => {});
+  }
+}
 
 _docMouseMove = (e) => {
   if (!dragging) return;
@@ -105,24 +124,7 @@ _docMouseMove = (e) => {
 };
 document.addEventListener('mousemove', _docMouseMove);
 
-_docMouseUp = async (e) => {
-  if (!dragging) return;
-  dragging = false;
-  miniApp.style.transform = '';
-  const dx = e.screenX - dragSX;
-  const dy = e.screenY - dragSY;
-  try {
-    const b = await window.api.getMiniBounds();
-    if (b && (Math.abs(dx) > 2 || Math.abs(dy) > 2)) {
-      await window.api.setMiniBounds({
-        x: dragBX + dx,
-        y: dragBY + dy,
-        width: b.width,
-        height: b.height,
-      });
-    }
-  } catch {}
-};
+_docMouseUp = (e) => { endDrag(e.screenX, e.screenY); };
 document.addEventListener('mouseup', _docMouseUp);
 
 // Init
@@ -146,6 +148,10 @@ function _cleanupMini() {
   if (_docMouseUp) {
     try { document.removeEventListener('mouseup', _docMouseUp); } catch {}
     _docMouseUp = null;
+  }
+  if (_dragLostCapture) {
+    try { dragHandle.removeEventListener('lostpointercapture', _dragLostCapture); } catch {}
+    _dragLostCapture = null;
   }
   // Reset any in-progress drag state so a re-opened window starts clean.
   dragging = false;

@@ -58,16 +58,19 @@ async function init() {
     return `${y}-${m}-${day}`;
   }
 
-  const currentWeek = getCurrentWeekRange();
+  // Recompute on each call so the week range stays correct after midnight.
+  function getCurrentWeek() { return getCurrentWeekRange(); }
 
   function isDateInCurrentWeek(dateStr) {
-    return dateStr >= currentWeek.start && dateStr <= currentWeek.end;
+    const cw = getCurrentWeek();
+    return dateStr >= cw.start && dateStr <= cw.end;
   }
 
   function getDateCategory(dateStr) {
-    if (dateStr < currentWeek.start) return 'past';          // 过去日期
-    if (dateStr > currentWeek.end) return 'future-far';      // 未来超出一周
-    return 'current';                                         // B类：本周可写
+    const cw = getCurrentWeek();
+    if (dateStr < cw.start) return 'past';
+    if (dateStr > cw.end) return 'future-far';
+    return 'current';
   }
 
   function getEmptyMessage(dateStr) {
@@ -103,11 +106,14 @@ async function init() {
 
   const summaryMgr = new SummaryManager(summaryContent, historyList, toggleHistoryBtn);
 
-  // Refresh calendar dots
+  // Refresh calendar dots – generation counter prevents stale overwrites.
+  let _refreshGen = 0;
   async function refreshCalendarData() {
+    const gen = ++_refreshGen;
     const dates = await window.api.getAllTaskDates();
     const statusMap = {};
     for (const date of dates) {
+      if (gen !== _refreshGen) return;
       const tasks = await window.api.getTasksByDate(date);
       const completed = tasks.filter((t) => (t.progress ?? (t.completed ? 100 : 0)) === 100).length;
       const total = tasks.length;
@@ -119,6 +125,7 @@ async function init() {
         statusMap[date] = 'dot-partial';
       }
     }
+    if (gen !== _refreshGen) return;
     calendar.setTaskData(dates, statusMap);
   }
 
@@ -345,7 +352,10 @@ async function init() {
   }
 
   // ---- Cleanup on unload: release IPC listener wrapper ----
+  let _cleaningUp = false;
   function _cleanupRenderer() {
+    if (_cleaningUp) return;
+    _cleaningUp = true;
     if (typeof _unsubscribeMigrated === 'function') {
       try { _unsubscribeMigrated(); } catch {}
       _unsubscribeMigrated = null;
@@ -452,17 +462,27 @@ async function init() {
     }, 15000);
     // Expose to the cleanup pass so beforeunload can release it
     btn._testTimeout = timeout;
-    const r = await window.api.llmTest(
-      document.getElementById('llmApiUrl').value,
-      document.getElementById('llmApiKey').value
-    );
+    let r;
+    try {
+      r = await window.api.llmTest(
+        document.getElementById('llmApiUrl').value,
+        document.getElementById('llmApiKey').value
+      );
+    } catch (e) {
+      clearTimeout(timeout);
+      btn._testTimeout = null;
+      if (timeoutFired) return;
+      btn.textContent = orig;
+      btn.disabled = false;
+      showToast('连接测试异常: ' + (e && e.message || '未知错误'), 'err');
+      return;
+    }
     clearTimeout(timeout);
     btn._testTimeout = null;
-    if (timeoutFired) return; // timeout already restored button state
+    if (timeoutFired) return;
     btn.textContent = r.ok ? '✓ 已连接' : '✗ 失败';
     btn.disabled = false;
     const resetTimer = setTimeout(() => { btn.textContent = orig; }, 2000);
-    // Make sure cleanup pass can find and cancel this timer too
     btn._resetTimer = resetTimer;
     if (r.ok) {
       updateLLMStatus(true);
@@ -618,9 +638,9 @@ async function init() {
   // === Export week ===
   document.getElementById('exportWeekBtn').addEventListener('click', async () => {
     document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
-    const tasks = await window.api.getTasksInRange(currentWeek.start, currentWeek.end);
+    const tasks = await window.api.getTasksInRange(getCurrentWeek().start, getCurrentWeek().end);
     if (tasks.length === 0) { showToast('本周暂无任务'); return; }
-    const dateLabel = `${currentWeek.start} ~ ${currentWeek.end}`;
+    const dateLabel = `${getCurrentWeek().start} ~ ${getCurrentWeek().end}`;
 
     if (hasLLM() && llmSettings.weeklyTemplate) {
       showProgress('正在收集数据...', 10);
@@ -641,7 +661,7 @@ async function init() {
 
   // === Analysis button ===
   document.getElementById('llmAnalysisBtn').addEventListener('click', async () => {
-    const tasks = await window.api.getTasksInRange(currentWeek.start, currentWeek.end);
+    const tasks = await window.api.getTasksInRange(getCurrentWeek().start, getCurrentWeek().end);
     if (tasks.length === 0) { showToast('本周暂无任务'); return; }
     if (!hasLLM()) { showToast('请先在 ⚙️ 中配置 LLM', 'err'); return; }
 
@@ -662,7 +682,7 @@ async function init() {
     showProgress('正在连接 AI...', 30);
     const systemPrompt = '你是工作数据分析师。请根据提供的任务数据生成一份完整的HTML分析报告。报告必须包含以下两个板块：\n\n## 板块1：效率趋势\n- 以表格展示本周每天的任务数量和完成数量\n- 指出效率最高的日期和最低的日期\n- 分析可能的原因\n\n## 板块2：卡点任务分析\n- 列出进度停滞、反复出现的任务\n- 分析可能的阻塞原因\n- 给出改进建议\n\n要求：使用微软雅黑字体，白色背景卡片布局，标题使用#4CAF50绿色，代码块用浅灰背景。只输出完整HTML，不要解释。';
 
-    const userContent = `本周（${currentWeek.start} ~ ${currentWeek.end}）任务数据：\n${perDay}\n\n任务总数：${tasks.length}项\n\n卡点任务：${stuckText}`;
+    const userContent = `本周（${getCurrentWeek().start} ~ ${getCurrentWeek().end}）任务数据：\n${perDay}\n\n任务总数：${tasks.length}项\n\n卡点任务：${stuckText}`;
 
     const r = await window.api.llmGenerate({ systemPrompt, userContent, opts: { temperature: 0.5, maxTokens: 4096 } });
 
@@ -682,7 +702,7 @@ async function init() {
   });
 
   function nextSunday() {
-    const d = new Date(currentWeek.end + 'T00:00:00');
+    const d = new Date(getCurrentWeek().end + 'T00:00:00');
     d.setDate(d.getDate() + 1);
     return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
   }

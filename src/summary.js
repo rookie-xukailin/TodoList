@@ -14,8 +14,7 @@ class SummaryManager {
     await window.api.checkWeeklySummary();
     this.summaries = await window.api.getSummaries();
     await this._loadReports();
-    this.render();
-    this._bindEvents();
+    this.render(); // render() already calls _bindEvents()
   }
 
   async _loadReports() {
@@ -100,6 +99,7 @@ class SummaryManager {
       }
       this.historyContainer.innerHTML = histHtml;
     } else {
+      this.historyContainer.innerHTML = '';
       this.historyContainer.classList.add('hidden');
     }
 
