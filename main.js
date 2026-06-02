@@ -31,6 +31,10 @@ if (!gotSingleLock) {
 let mainWindow;
 let miniWindow;
 let tray;
+// P1 fix: track the pending close-toast setTimeout so we can clear it on
+// before-quit. Without this, force-quit immediately after pressing X leaves
+// the timer running and the callback fires on a torn-down window.
+let _closeHideTimer = null;
 const store = new Store();
 
 // ---- Tray Icon ----
@@ -156,7 +160,14 @@ function createWindow() {
         }
       } catch {}
       // Capture local ref so we don't act on a different window after re-create.
-      setTimeout(() => {
+      // Track the timer so before-quit can cancel it; clear any prior pending
+      // timer first (rapid close-then-close again would otherwise stack).
+      if (_closeHideTimer) {
+        try { clearTimeout(_closeHideTimer); } catch {}
+        _closeHideTimer = null;
+      }
+      _closeHideTimer = setTimeout(() => {
+        _closeHideTimer = null;
         try { if (win && !win.isDestroyed()) win.hide(); } catch {}
       }, 700);
     }
@@ -523,4 +534,10 @@ app.on('activate', () => {
 app.on('before-quit', () => {
   app.isQuitting = true;
   stopMigrateScheduler();
+  // P1 fix: cancel any pending close-toast timer so its callback can't fire
+  // on a torn-down window during quit.
+  if (_closeHideTimer) {
+    try { clearTimeout(_closeHideTimer); } catch {}
+    _closeHideTimer = null;
+  }
 });

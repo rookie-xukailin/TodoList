@@ -18,7 +18,18 @@ class Store {
         if (!this.data.summaries) this.data.summaries = [];
         if (!this.data.settings) this.data.settings = {};
       }
-    } catch {
+    } catch (e) {
+      // P0 fix: If data.json exists but is corrupted, back it up before
+      // silently resetting. This prevents accidental data loss on first
+      // launch after a crash mid-write (the previous version of this code
+      // would discard the user's entire history without a trace).
+      try {
+        if (fs.existsSync(this.dataPath)) {
+          const ts = new Date().toISOString().replace(/[:.]/g, '-');
+          const backup = this.dataPath + '.corrupt.' + ts + '.bak';
+          try { fs.copyFileSync(this.dataPath, backup); } catch {}
+        }
+      } catch {}
       this.data = { tasks: [], summaries: [], settings: {} };
     }
   }
@@ -26,7 +37,24 @@ class Store {
   _save() {
     const dir = path.dirname(this.dataPath);
     if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
-    fs.writeFileSync(this.dataPath, JSON.stringify(this.data, null, 2), 'utf-8');
+    // P0 fix: write atomically via a tmp file + rename to avoid corrupting
+    // data.json if the process is killed mid-write. fs.writeFileSync is not
+    // atomic — a power loss or crash partway through can leave the file
+    // truncated, and the next _load() would silently wipe all history.
+    const tmp = this.dataPath + '.tmp.' + process.pid;
+    const payload = JSON.stringify(this.data, null, 2);
+    try {
+      fs.writeFileSync(tmp, payload, 'utf-8');
+      // rename is atomic on POSIX; on Windows it's atomic only within the
+      // same filesystem (which it always is here since tmp lives next to
+      // the target). Use renameSync to keep the API synchronous.
+      fs.renameSync(tmp, this.dataPath);
+    } catch (e) {
+      // Best-effort: if the rename failed, clean up the tmp file so it
+      // doesn't accumulate. Re-throw so the caller knows the save failed.
+      try { if (fs.existsSync(tmp)) fs.unlinkSync(tmp); } catch {}
+      throw e;
+    }
   }
 
   _uid() {
@@ -114,6 +142,10 @@ class Store {
           title: t.title,
           priority: t.priority || 'P2',
           progress: t.progress ?? 0,
+          // P1 fix: preserve the task's details (completion/issues/notes etc.)
+          // when migrating. Previously the migrated task lost everything the
+          // user had written, forcing them to re-enter context every morning.
+          details: t.details || null,
           createdAt: new Date().toISOString(),
         });
         count++;

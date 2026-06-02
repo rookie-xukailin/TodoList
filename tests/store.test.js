@@ -467,5 +467,78 @@ describe('Store', () => {
       // Second call: title already exists in today → no new task
       expect(store.migrateUnfinishedTasks(now)).toBe(0);
     });
+
+    // 5th-round fix: migrated task must preserve `details` so the user
+    // doesn't lose completion/issues/notes context every morning.
+    test('migrate preserves details field on the new copy', () => {
+      const now = new Date(2026, 5, 2, 9, 0, 0);
+      const yesterday = new Date(2026, 5, 1, 0, 0, 0);
+      const detailsJSON = JSON.stringify({
+        completion: '完成80%',
+        issues: '剩下20%等接口联调',
+        notes: '继续推进',
+      });
+      store.addTask({ date: fmt(yesterday), title: '带详情迁移', progress: 80, details: detailsJSON });
+      const count = store.migrateUnfinishedTasks(now);
+      expect(count).toBe(1);
+      const todayTasks = store.getTasksByDate(fmt(now));
+      const migrated = todayTasks.find(t => t.title === '带详情迁移');
+      expect(migrated).toBeTruthy();
+      expect(migrated.details).toBe(detailsJSON);
+    });
+
+    test('migrate preserves null details (no fabricated object)', () => {
+      const now = new Date(2026, 5, 2, 9, 0, 0);
+      const yesterday = new Date(2026, 5, 1, 0, 0, 0);
+      store.addTask({ date: fmt(yesterday), title: '无详情迁移', progress: 50 });
+      store.migrateUnfinishedTasks(now);
+      const todayTasks = store.getTasksByDate(fmt(now));
+      const migrated = todayTasks.find(t => t.title === '无详情迁移');
+      expect(migrated).toBeTruthy();
+      expect(migrated.details).toBeNull();
+    });
+  });
+
+  // ---- 5th-round fix: atomic save + corruption backup ----
+  describe('Atomic save and corruption recovery (5th-round P0 fix)', () => {
+    test('save uses tmp file + rename (no half-written data.json on crash)', () => {
+      // We can't truly crash Jest mid-write, but we can verify the post-state
+      // matches the contract: no .tmp file lingers, and data.json is intact.
+      store.addTask({ date: '2026-06-02', title: '原子写入' });
+      const files = fs.readdirSync(mockUserData);
+      // Only data.json should exist after a clean save (no .tmp.* left over)
+      const tmps = files.filter(f => f.includes('.tmp.'));
+      expect(tmps).toEqual([]);
+      const dataFile = path.join(mockUserData, 'data.json');
+      expect(fs.existsSync(dataFile)).toBe(true);
+      const parsed = JSON.parse(fs.readFileSync(dataFile, 'utf-8'));
+      expect(parsed.tasks.some(t => t.title === '原子写入')).toBe(true);
+    });
+
+    test('corrupted data.json is backed up before reset (no silent loss)', () => {
+      // Write corrupted JSON to simulate a crash mid-write or disk error
+      if (!fs.existsSync(mockUserData)) fs.mkdirSync(mockUserData, { recursive: true });
+      const dataFile = path.join(mockUserData, 'data.json');
+      fs.writeFileSync(dataFile, '{ "tasks": [INVALID JSON', 'utf-8');
+      // Loading should NOT throw; it should reset to empty AND back up.
+      const recovered = new Store();
+      expect(recovered.getTasksByDate('2026-06-02')).toEqual([]);
+      // A backup file with .corrupt. in the name should exist
+      const files = fs.readdirSync(mockUserData);
+      const backups = files.filter(f => f.includes('.corrupt.') && f.endsWith('.bak'));
+      expect(backups.length).toBeGreaterThan(0);
+    });
+
+    test('missing data.json loads as empty (no backup created)', () => {
+      // Fresh user — data.json never existed. Should NOT create a backup.
+      if (fs.existsSync(mockUserData)) fs.rmSync(mockUserData, { recursive: true, force: true });
+      const fresh = new Store();
+      expect(fresh.getTasksByDate('2026-06-02')).toEqual([]);
+      if (fs.existsSync(mockUserData)) {
+        const files = fs.readdirSync(mockUserData);
+        const backups = files.filter(f => f.includes('.corrupt.'));
+        expect(backups).toEqual([]);
+      }
+    });
   });
 });

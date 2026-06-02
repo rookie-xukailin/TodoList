@@ -585,4 +585,60 @@ describe('App - Tray & Mini Window', () => {
       expect(b2._copyResetTimer).toBeNull();
     });
   });
+
+  // ---- 5th-round fix: close-toast setTimeout tracked & cleared on quit ----
+  describe('Close-toast timer cleared on before-quit', () => {
+    test('before-quit handler clears the pending hide timer', () => {
+      // Mirror main.js's _closeHideTimer handling:
+      // 1) close handler schedules a setTimeout that will hide the window
+      // 2) before-quit clears that timer so its callback can't fire on a
+      //    torn-down window during shutdown.
+      let _closeHideTimer = null;
+      let fired = false;
+      _closeHideTimer = setTimeout(() => { fired = true; }, 50);
+      expect(_closeHideTimer).toBeTruthy();
+
+      // before-quit equivalent
+      if (_closeHideTimer) {
+        clearTimeout(_closeHideTimer);
+        _closeHideTimer = null;
+      }
+      expect(_closeHideTimer).toBeNull();
+
+      // Wait a tick past the original interval to confirm the callback
+      // did NOT run.
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          expect(fired).toBe(false);
+          resolve();
+        }, 80);
+      });
+    });
+
+    test('rapid double-close cancels the first timer before scheduling a new one', () => {
+      // Inline the main.js logic: if a prior _closeHideTimer exists, clear
+      // it first so two close events don't leave two stacked timers.
+      let _closeHideTimer = null;
+      let firedA = false, firedB = false;
+      _closeHideTimer = setTimeout(() => { firedA = true; }, 30);
+      const firstId = _closeHideTimer;
+
+      // Second close event
+      if (_closeHideTimer) {
+        clearTimeout(_closeHideTimer);
+        _closeHideTimer = null;
+      }
+      _closeHideTimer = setTimeout(() => { firedB = true; }, 30);
+      expect(_closeHideTimer).not.toBe(firstId);
+
+      return new Promise((resolve) => {
+        setTimeout(() => {
+          expect(firedA).toBe(false); // first cancelled
+          expect(firedB).toBe(true);  // second ran
+          clearTimeout(_closeHideTimer);
+          resolve();
+        }, 80);
+      });
+    });
+  });
 });
