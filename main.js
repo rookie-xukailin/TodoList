@@ -99,6 +99,7 @@ function setupTray() {
     {
       label: '显示主窗口',
       click: () => {
+        if (_closeHideTimer) { clearTimeout(_closeHideTimer); _closeHideTimer = null; }
         if (miniWindow && !miniWindow.isDestroyed()) miniWindow.hide();
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.show();
@@ -120,6 +121,7 @@ function setupTray() {
 
   // 双击托盘图标 → 显示主窗口
   tray.on('double-click', () => {
+    if (_closeHideTimer) { clearTimeout(_closeHideTimer); _closeHideTimer = null; }
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();
       mainWindow.focus();
@@ -477,6 +479,7 @@ ipcMain.handle('report:list', () => {
 
 // IPC: restore main window from mini
 ipcMain.handle('app:showMain', () => {
+  if (_closeHideTimer) { clearTimeout(_closeHideTimer); _closeHideTimer = null; }
   if (miniWindow && !miniWindow.isDestroyed()) {
     miniWindow.hide();
   }
@@ -649,6 +652,7 @@ app.on('window-all-closed', () => {
 
 // macOS Dock click → restore / recreate main window
 app.on('activate', () => {
+  if (_closeHideTimer) { clearTimeout(_closeHideTimer); _closeHideTimer = null; }
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.show();
     mainWindow.focus();

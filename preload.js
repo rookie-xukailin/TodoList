@@ -1,8 +1,12 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+// Clean up any listeners left over from a previous page load (page reload
+// preserves the ipcRenderer EventEmitter but recreates the JS context).
+for (const ch of (ipcRenderer.eventNames ? ipcRenderer.eventNames() : [])) {
+  try { ipcRenderer.removeAllListeners(ch); } catch {}
+}
+
 // One-time subscribers that hand a cleanup function back to the renderer.
-// We wrap ipcRenderer.on in a small helper so the renderer can call
-// window.api.offXxx() to remove its listener when the page unloads.
 const _subscriptions = new Map();
 
 function _makeOn(channel, cleanupKey) {

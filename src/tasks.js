@@ -46,6 +46,9 @@ class TaskManager {
   }
 
   render() {
+    // Persist any in-progress textarea edits before replacing innerHTML so
+    // a background migration or concurrent load won't silently discard them.
+    this._flushDirtyDetails();
     const completed = this.tasks.filter((t) => this._progress(t) === 100).length;
     const total = this.tasks.length;
 
@@ -205,17 +208,19 @@ class TaskManager {
 
     const done = () => { if (modal.parentNode) modal.remove(); };
 
-    const save = (e) => {
+    const save = async (e) => {
       if (e) e.stopPropagation();
       const newTitle = input.value.trim();
       const newPriority = selectEl.value;
       if (!newTitle) { done(); this._editingId = null; return; }
       done();
-      this._editingId = null;
-      window.api.updateTask(id, { title: newTitle, priority: newPriority }).then(() => {
+      try {
+        await window.api.updateTask(id, { title: newTitle, priority: newPriority });
         if (this.onDataChange) this.onDataChange();
-        this.load(this.currentDate, this.editable, this.emptyMsg);
-      });
+        await this.load(this.currentDate, this.editable, this.emptyMsg);
+      } finally {
+        this._editingId = null;
+      }
     };
 
     const cancel = (e) => {
@@ -356,9 +361,28 @@ class TaskManager {
     });
   }
 
+  _flushDirtyDetails() {
+    if (!this.container) return;
+    const textareas = this.container.querySelectorAll('.task-detail-card textarea');
+    for (const ta of textareas) {
+      if (!ta._dirty) continue;
+      ta._dirty = false;
+      const card = ta.closest('.task-detail-card');
+      if (!card) continue;
+      const id = card.dataset.id;
+      const details = {};
+      card.querySelectorAll('textarea').forEach(t => { details[t.dataset.field] = t.value; });
+      const hasDetail = Object.values(details).some(v => v);
+      window.api.updateTask(id, { details: JSON.stringify(details) }).catch(() => {});
+      const item = this.container.querySelector(`.task-item[data-id="${id}"]`);
+      if (item) {
+        const btn = item.querySelector('[data-action="detail"]');
+        if (btn) btn.innerHTML = '📋' + (hasDetail ? '<i class="dot"></i>' : '');
+      }
+    }
+  }
+
   // Release all per-render timers the tasks module created (copy-reset).
-  // The document-level drag listeners are released separately by
-  // unbindGlobalDrag(). Called before page unload.
   cancelPendingTimers() {
     if (this._copyTimers) {
       for (const tid of this._copyTimers) {
@@ -366,7 +390,6 @@ class TaskManager {
       }
       this._copyTimers.clear();
     }
-    // Also clear any DOM-attached timers (belt-and-suspenders)
     if (this.container) {
       this.container.querySelectorAll('[data-action="copy-detail"]').forEach(btn => {
         if (btn._copyResetTimer) {

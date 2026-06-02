@@ -95,7 +95,7 @@ dragHandle.addEventListener('mousedown', async (e) => {
   e.stopPropagation();
 });
 
-_dragLostCapture = () => { if (dragging) endDrag(0, 0); };
+_dragLostCapture = () => { if (dragging) endDrag(dragSX, dragSY); };
 dragHandle.addEventListener('lostpointercapture', _dragLostCapture);
 
 function endDrag(screenX, screenY) {
@@ -135,12 +135,14 @@ let _unsubscribeMigrated = null; // Cleanup function for IPC listener
 function _cleanupMini() {
   if (_isCleaningUp) return;
   _isCleaningUp = true;
+  // Reset drag state BEFORE removing listeners so any pending drag events
+  // see dragging===false and bail; avoids racing with endDrag.
+  dragging = false;
+  try { miniApp.style.transform = ''; } catch {}
   if (_miniInterval) {
     clearInterval(_miniInterval);
     _miniInterval = null;
   }
-  // Detach the document-level mousemove/mouseup so the document can be GC'd
-  // and stale drags don't fire on a destroyed window.
   if (_docMouseMove) {
     try { document.removeEventListener('mousemove', _docMouseMove); } catch {}
     _docMouseMove = null;
@@ -153,10 +155,6 @@ function _cleanupMini() {
     try { dragHandle.removeEventListener('lostpointercapture', _dragLostCapture); } catch {}
     _dragLostCapture = null;
   }
-  // Reset any in-progress drag state so a re-opened window starts clean.
-  dragging = false;
-  try { miniApp.style.transform = ''; } catch {}
-  // Remove IPC listener so the wrapper in preload.js releases its reference
   if (typeof _unsubscribeMigrated === 'function') {
     try { _unsubscribeMigrated(); } catch {}
     _unsubscribeMigrated = null;
@@ -167,7 +165,7 @@ function _cleanupMini() {
   await initBounds();
   await loadTasks();
   _miniInterval = setInterval(loadTasks, 10000);
-})();
+})().catch(e => console.error('mini init failed:', e));
 
 // Expose for main process to force-refresh
 window._refreshTasks = loadTasks;
