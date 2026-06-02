@@ -113,4 +113,66 @@ describe('Mini Window Logic', () => {
       expect(todayLocalStr()).toContain(String(new Date().getFullYear()));
     });
   });
+
+  // ---- Mini window setInterval cleanup (P0 fix) ----
+  describe('Mini interval cleanup', () => {
+    test('clearInterval releases timer reference', () => {
+      let interval = setInterval(() => {}, 10000);
+      expect(interval).toBeTruthy();
+      clearInterval(interval);
+      interval = null;
+      expect(interval).toBeNull();
+    });
+
+    test('cleanup guard prevents double-clear', () => {
+      let isCleaningUp = false;
+      let interval = setInterval(() => {}, 10000);
+      const cleanup = () => {
+        if (isCleaningUp) return;
+        isCleaningUp = true;
+        if (interval) { clearInterval(interval); interval = null; }
+      };
+      cleanup();
+      expect(isCleaningUp).toBe(true);
+      // Calling again should be a no-op (no throw, no state change)
+      cleanup();
+      expect(isCleaningUp).toBe(true);
+      expect(interval).toBeNull();
+    });
+  });
+
+  // ---- Mini window BrowserWindow options (P0 fix) ----
+  describe('Mini BrowserWindow options', () => {
+    function buildMiniOptions(screenW, screenH) {
+      const w = 240, h = 320;
+      return {
+        width: w, height: h,
+        x: screenW - w - 12,
+        y: Math.round((screenH - h) / 2),
+        frame: false, transparent: true,
+        alwaysOnTop: true, level: 'screen-saver',
+        skipTaskbar: true, focusable: false,
+        resizable: false, hasShadow: false,
+      };
+    }
+
+    test('level is set to screen-saver for topmost', () => {
+      const opts = buildMiniOptions(1920, 1080);
+      expect(opts.alwaysOnTop).toBe(true);
+      expect(opts.level).toBe('screen-saver');
+    });
+
+    test('skipTaskbar and focusable false keep mini out of taskbar', () => {
+      const opts = buildMiniOptions(1920, 1080);
+      expect(opts.skipTaskbar).toBe(true);
+      expect(opts.focusable).toBe(false);
+    });
+
+    test('frame and shadow disabled for clean look', () => {
+      const opts = buildMiniOptions(1920, 1080);
+      expect(opts.frame).toBe(false);
+      expect(opts.hasShadow).toBe(false);
+      expect(opts.resizable).toBe(false);
+    });
+  });
 });

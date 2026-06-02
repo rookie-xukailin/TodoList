@@ -1,5 +1,29 @@
 const { contextBridge, ipcRenderer } = require('electron');
 
+// One-time subscribers that hand a cleanup function back to the renderer.
+// We wrap ipcRenderer.on in a small helper so the renderer can call
+// window.api.offXxx() to remove its listener when the page unloads.
+const _subscriptions = new Map();
+
+function _makeOn(channel, cleanupKey) {
+  return (handler) => {
+    const wrapped = (_event, payload) => {
+      try { handler(payload); } catch {}
+    };
+    ipcRenderer.on(channel, wrapped);
+    if (!_subscriptions.has(cleanupKey)) _subscriptions.set(cleanupKey, []);
+    _subscriptions.get(cleanupKey).push({ channel, wrapped });
+    return () => {
+      try { ipcRenderer.removeListener(channel, wrapped); } catch {}
+      const list = _subscriptions.get(cleanupKey);
+      if (list) {
+        const i = list.findIndex(e => e.channel === channel && e.wrapped === wrapped);
+        if (i !== -1) list.splice(i, 1);
+      }
+    };
+  };
+}
+
 contextBridge.exposeInMainWorld('api', {
   // Tasks
   getTasksByDate: (date) => ipcRenderer.invoke('tasks:getByDate', date),
@@ -10,6 +34,7 @@ contextBridge.exposeInMainWorld('api', {
   deleteTask: (id) => ipcRenderer.invoke('tasks:delete', id),
   updateTask: (id, fields) => ipcRenderer.invoke('tasks:update', id, fields),
   migrateTasks: () => ipcRenderer.invoke('tasks:migrate'),
+  onTasksMigrated: _makeOn('tasks:migrated', 'tasksMigrated'),
   exportToday: (tasks, llmHtml) => ipcRenderer.invoke('export:today', JSON.stringify(tasks), llmHtml || null),
   exportWeek: (tasks, llmHtml) => ipcRenderer.invoke('export:week', JSON.stringify(tasks), llmHtml || null),
   exportAnalysis: (html) => ipcRenderer.invoke('export:analysis', html),

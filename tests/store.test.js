@@ -417,4 +417,50 @@ describe('Store', () => {
       expect(task.details).toBeNull();
     });
   });
+
+  describe('Migrate with injectable clock (P0 fix)', () => {
+    function fmt(d) {
+      const y = d.getFullYear();
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    test('migrates at 8:00 sharp when now injected', () => {
+      const now = new Date(2026, 5, 2, 8, 0, 0); // 2026-06-02 08:00
+      const yesterday = new Date(2026, 5, 1, 0, 0, 0);
+      const yStr = fmt(yesterday);
+      const tStr = fmt(now);
+      store.addTask({ date: yStr, title: '8点任务', progress: 30 });
+      const count = store.migrateUnfinishedTasks(now);
+      expect(count).toBe(1);
+      const migrated = store.getTasksByDate(tStr);
+      expect(migrated.some(t => t.title === '8点任务')).toBe(true);
+    });
+
+    test('does NOT migrate at 7:59 (just before 8:00)', () => {
+      const now = new Date(2026, 5, 2, 7, 59, 0);
+      const yesterday = new Date(2026, 5, 1, 0, 0, 0);
+      store.addTask({ date: fmt(yesterday), title: '未到8点', progress: 30 });
+      const count = store.migrateUnfinishedTasks(now);
+      expect(count).toBe(0);
+    });
+
+    test('does not migrate completed (100%) tasks even after 8:00', () => {
+      const now = new Date(2026, 5, 2, 9, 0, 0);
+      const yesterday = new Date(2026, 5, 1, 0, 0, 0);
+      store.addTask({ date: fmt(yesterday), title: '已完成', progress: 100 });
+      const count = store.migrateUnfinishedTasks(now);
+      expect(count).toBe(0);
+    });
+
+    test('migrate is idempotent when called twice with same clock', () => {
+      const now = new Date(2026, 5, 2, 9, 0, 0);
+      const yesterday = new Date(2026, 5, 1, 0, 0, 0);
+      store.addTask({ date: fmt(yesterday), title: '幂等', progress: 50 });
+      expect(store.migrateUnfinishedTasks(now)).toBe(1);
+      // Second call: title already exists in today → no new task
+      expect(store.migrateUnfinishedTasks(now)).toBe(0);
+    });
+  });
 });

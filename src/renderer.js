@@ -322,6 +322,18 @@ async function init() {
   // Migrate yesterday's unfinished tasks
   await window.api.migrateTasks();
 
+  // When the main-process scheduler migrates tasks (e.g. at 8:00 while the
+  // app has been left open), refresh today's view so the user sees them.
+  if (window.api.onTasksMigrated) {
+    window.api.onTasksMigrated(async (payload) => {
+      if (!payload || !payload.count) return;
+      const t = payload.today || today;
+      await taskManager.load(t, true, getEmptyMessage(t));
+      await refreshCalendarData();
+      showToast(`已自动迁移 ${payload.count} 项未完成任务`, 'ok');
+    });
+  }
+
   // ─── LLM Settings Panel ───
   const llmModal = document.getElementById('llmSettingsModal');
   let llmSettings = await window.api.llmGetSettings();
@@ -401,15 +413,35 @@ async function init() {
   }
   function hideProgress() {
     const bar = document.getElementById('llm-progress-bar');
-    if (bar) { bar.remove(); }
+    if (!bar) return;
+    // Clear any pending self-removal timer (e.g. the setTimeout(hideProgress, 1500)
+    // in smartExport paths) by clearing timers stored on the bar
+    if (bar._selfHideTimer) {
+      clearTimeout(bar._selfHideTimer);
+      bar._selfHideTimer = null;
+    }
+    bar.remove();
   }
 
   function showToast(text, type) {
     const msg = document.createElement('div');
     msg.className = 'export-toast' + (type === 'ok' ? ' export-toast-ok' : type === 'err' ? ' export-toast-err' : '');
     msg.textContent = text.charAt(0).toUpperCase() + text.slice(1);
+    // Mark with a known selector so hideToast() can target it
+    msg.setAttribute('data-toast', '1');
     document.body.appendChild(msg);
-    setTimeout(() => { msg.style.opacity = 0; setTimeout(() => msg.remove(), 600); }, 3500);
+    const fadeTimer = setTimeout(() => { msg.style.opacity = 0; }, 3500);
+    const removeTimer = setTimeout(() => { if (msg.parentNode) msg.remove(); }, 4100);
+    msg._fadeTimer = fadeTimer;
+    msg._removeTimer = removeTimer;
+  }
+
+  function hideAllToasts() {
+    document.querySelectorAll('[data-toast="1"]').forEach(el => {
+      if (el._fadeTimer) { clearTimeout(el._fadeTimer); el._fadeTimer = null; }
+      if (el._removeTimer) { clearTimeout(el._removeTimer); el._removeTimer = null; }
+      if (el.parentNode) el.remove();
+    });
   }
 
   function hasLLM() { return !!(llmSettings.apiUrl && llmSettings.apiKey); }
@@ -498,8 +530,8 @@ async function init() {
       if (llmResult && llmResult.html) {
         showProgress('正在保存...', 90);
         const filePath = await window.api.exportToday(tasks, llmResult.html);
-        showProgress('完成', 100);
-        setTimeout(hideProgress, 1500);
+        const bar = showProgress('完成', 100);
+        if (bar) bar._selfHideTimer = setTimeout(hideProgress, 1500);
         showToast('已保存至 ' + filePath, 'ok');
       } else {
         try { const filePath = await window.api.exportToday(tasks); hideProgress(); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { hideProgress(); showToast('导出失败: '+e.message,'err'); }
@@ -522,8 +554,8 @@ async function init() {
       if (llmResult && llmResult.html) {
         showProgress('正在保存...', 90);
         const filePath = await window.api.exportWeek(tasks, llmResult.html);
-        showProgress('完成', 100);
-        setTimeout(hideProgress, 1500);
+        const bar = showProgress('完成', 100);
+        if (bar) bar._selfHideTimer = setTimeout(hideProgress, 1500);
         showToast('已保存至 ' + filePath, 'ok');
       } else {
         try { const filePath = await window.api.exportWeek(tasks); hideProgress(); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { hideProgress(); showToast('导出失败: '+e.message,'err'); }
@@ -564,8 +596,8 @@ async function init() {
       updateLLMStatus(true);
       showProgress('正在保存...', 90);
       const filePath = await window.api.exportAnalysis(extractHTML(r.text));
-      showProgress('完成', 100);
-      setTimeout(hideProgress, 1500);
+      const bar = showProgress('完成', 100);
+      if (bar) bar._selfHideTimer = setTimeout(hideProgress, 1500);
       showToast('已保存至 ' + filePath, 'ok');
       await summaryMgr.refresh();
     } else {

@@ -178,6 +178,10 @@ function createMiniWindow() {
     frame: false,
     transparent: true,
     alwaysOnTop: true,
+    // 'screen-saver' level keeps the widget on top of full-screen apps
+    // (e.g. PowerPoint presentation) on Windows. 'pop-up-menu' is a
+    // platform-portable fallback if 'screen-saver' is unsupported.
+    level: 'screen-saver',
     skipTaskbar: true,
     focusable: false,
     resizable: false,
@@ -190,7 +194,73 @@ function createMiniWindow() {
   });
 
   miniWindow.loadFile(path.join(__dirname, 'src', 'mini.html'));
-  miniWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+  // Show in all virtual desktops / workspaces; visible even during
+  // full-screen presentations on Windows.
+  try { miniWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
+  // Re-assert topmost after page finishes loading (some platforms reset it)
+  miniWindow.webContents.on('did-finish-load', () => {
+    try {
+      if (miniWindow && !miniWindow.isDestroyed()) {
+        miniWindow.setAlwaysOnTop(true, 'screen-saver');
+        miniWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      }
+    } catch {}
+  });
+
+  // Cleanly release references when the mini window is closed so the
+  // GC + setInterval in the renderer can settle. Hide-to-tray callers
+  // (minimize from main) re-create via createMiniWindow.
+  miniWindow.on('closed', () => {
+    miniWindow = null;
+  });
+}
+
+// ---- Daily Migration Scheduler ----
+// Runs in main process so migration happens even when the renderer hasn't
+// started yet (e.g. user only opens the mini widget). Checks every minute;
+// triggers migrateUnfinishedTasks once per day, after 8:00 local time.
+let _migrateCheckInterval = null;
+let _migratedToday = ''; // YYYY-MM-DD of last successful migration
+
+function _toLocalDateStr(d) {
+  const y = String(d.getFullYear()).padStart(4, '0');
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+}
+
+function _checkAndMigrate() {
+  try {
+    const now = new Date();
+    if (now.getHours() < 8) return;            // Only after 8:00
+    const today = _toLocalDateStr(now);
+    if (_migratedToday === today) return;      // Already done today
+    const count = store.migrateUnfinishedTasks();
+    _migratedToday = today;
+    if (count > 0) {
+      // Notify renderer (if main window is alive) to refresh today's view
+      if (mainWindow && !mainWindow.isDestroyed()) {
+        try { mainWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
+      }
+      if (miniWindow && !miniWindow.isDestroyed()) {
+        try { miniWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
+      }
+    }
+  } catch {}
+}
+
+function startMigrateScheduler() {
+  if (_migrateCheckInterval) return;
+  _migrateCheckInterval = setInterval(_checkAndMigrate, 60 * 1000); // every minute
+  // Run once on startup (in case the app was just launched after 8:00)
+  _checkAndMigrate();
+}
+
+function stopMigrateScheduler() {
+  if (_migrateCheckInterval) {
+    clearInterval(_migrateCheckInterval);
+    _migrateCheckInterval = null;
+  }
 }
 
 // ---- IPC Handlers ----
@@ -391,6 +461,7 @@ ipcMain.handle('llm:generate', async (_e, options) => {
 app.whenReady().then(() => {
   setupTray();
   createWindow();
+  startMigrateScheduler();
 });
 
 // 全部窗口关闭 + 非退出状态 → 不退出（托盘模式）
@@ -409,4 +480,5 @@ app.on('activate', () => {
 // 确保退出时清理
 app.on('before-quit', () => {
   app.isQuitting = true;
+  stopMigrateScheduler();
 });

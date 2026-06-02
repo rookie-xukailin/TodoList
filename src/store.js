@@ -91,14 +91,15 @@ class Store {
   }
 
   // Migrate unfinished tasks from yesterday to today (call after 8:00)
-  migrateUnfinishedTasks() {
-    const now = new Date();
-    if (now.getHours() < 8) return 0; // Only after 8:00
+  // Optional `now` parameter allows callers (and tests) to inject a clock.
+  migrateUnfinishedTasks(now) {
+    const ref = now || new Date();
+    if (ref.getHours() < 8) return 0; // Only after 8:00
 
-    const yesterday = new Date(now);
+    const yesterday = new Date(ref);
     yesterday.setDate(yesterday.getDate() - 1);
     const yesterdayStr = this._toLocalStr(yesterday);
-    const todayStr = this._toLocalStr(now);
+    const todayStr = this._toLocalStr(ref);
 
     const yestTasks = this.data.tasks.filter((t) => t.date === yesterdayStr && (t.progress ?? 0) < 100);
     const todayTitles = this.data.tasks.filter((t) => t.date === todayStr).map(t => t.title);

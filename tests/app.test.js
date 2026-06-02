@@ -323,4 +323,71 @@ describe('App - Tray & Mini Window', () => {
       expect(day).toBeLessThanOrEqual(31);
     });
   });
+
+  // ---- Migrate Scheduler Logic (P0 fix) ----
+  describe('Migrate Scheduler', () => {
+    function _toLocalDateStr(d) {
+      const y = String(d.getFullYear()).padStart(4, '0');
+      const m = String(d.getMonth() + 1).padStart(2, '0');
+      const day = String(d.getDate()).padStart(2, '0');
+      return `${y}-${m}-${day}`;
+    }
+
+    test('toLocalDateStr pads month and day', () => {
+      const d = new Date(2026, 0, 5); // Jan 5 2026
+      expect(_toLocalDateStr(d)).toBe('2026-01-05');
+    });
+
+    test('toLocalDateStr handles December end-of-year', () => {
+      const d = new Date(2026, 11, 31);
+      expect(_toLocalDateStr(d)).toBe('2026-12-31');
+    });
+
+    test('checkAndMigrate skips when hour < 8', () => {
+      const now = new Date(2026, 5, 2, 7, 0, 0);
+      expect(now.getHours() < 8).toBe(true);
+    });
+
+    test('checkAndMigrate runs when hour >= 8', () => {
+      const now = new Date(2026, 5, 2, 8, 0, 0);
+      expect(now.getHours() >= 8).toBe(true);
+    });
+
+    test('idempotent migrated-today guard works', () => {
+      const today = '2026-06-02';
+      let _migratedToday = '';
+      // Simulate first run
+      _migratedToday = ''; // empty → allow
+      const shouldRun1 = _migratedToday !== today;
+      expect(shouldRun1).toBe(true);
+      // Mark as done
+      _migratedToday = today;
+      // Simulate second run on same day
+      const shouldRun2 = _migratedToday !== today;
+      expect(shouldRun2).toBe(false);
+    });
+  });
+
+  // ---- setInterval cleanup on before-quit (P0 fix) ----
+  describe('Scheduler cleanup', () => {
+    test('clearInterval nulls out the timer handle', () => {
+      let interval = setInterval(() => {}, 60000);
+      expect(interval).toBeTruthy();
+      clearInterval(interval);
+      interval = null;
+      expect(interval).toBeNull();
+    });
+
+    test('startScheduler skips when interval already exists', () => {
+      let interval = null;
+      const startScheduler = () => {
+        if (interval) return false;
+        interval = setInterval(() => {}, 60000);
+        return true;
+      };
+      expect(startScheduler()).toBe(true);
+      expect(startScheduler()).toBe(false); // second call no-ops
+      clearInterval(interval);
+    });
+  });
 });

@@ -1,0 +1,11 @@
+{
+  "name": "代码走读第 {{round}} 轮",
+  "description": "10轮独立代码走读，资源释放+任务继承+小窗层级重点关注",
+  "phases": [
+    { "title": "全量阅读", "detail": "走读 src/ + tests/ + main.js + preload.js 全部源代码" },
+    { "title": "问题清单", "detail": "汇总发现，按严重程度分级" },
+    { "title": "修复", "detail": "统一处理所有问题（含3个重点项）" },
+    { "title": "测试", "detail": "npm test 全量通过" },
+    { "title": "提交推送", "detail": "提交并推送到 develop/rookie/TodoList" }
+  ]
+}

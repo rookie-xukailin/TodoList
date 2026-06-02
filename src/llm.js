@@ -17,16 +17,20 @@ function request(method, urlStr, headers, body, timeoutMs) {
       let data = '';
       res.on('data', c => { data += c.toString(); });
       res.on('end', () => {
+        // Always release the socket so the agent can reuse it
+        res.resume();
         if (res.statusCode >= 400) {
           return reject(new Error('HTTP ' + res.statusCode + ' ' + (res.statusMessage || '')));
         }
         try { resolve(JSON.parse(data)); }
         catch { reject(new Error('Non-JSON response from server (status ' + res.statusCode + ')')); }
       });
-      res.on('error', reject);
+      res.on('error', (err) => { try { res.destroy(); } catch {} ; reject(err); });
     });
-    req.on('error', reject);
-    req.on('timeout', () => { req.destroy(); reject(new Error('Request timed out (' + (timeoutMs/1000) + 's)')); });
+    let settled = false;
+    const settle = (err) => { if (settled) return; settled = true; try { req.destroy(); } catch {} ; reject(err); };
+    req.on('error', (err) => settle(err));
+    req.on('timeout', () => settle(new Error('Request timed out (' + (timeoutMs/1000) + 's)')));
     if (body) req.end(body); else req.end();
   });
 }

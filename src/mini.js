@@ -117,6 +117,17 @@ document.addEventListener('mouseup', async (e) => {
 
 // Init
 let _miniInterval = null;
+let _isCleaningUp = false;
+
+function _cleanupMini() {
+  if (_isCleaningUp) return;
+  _isCleaningUp = true;
+  if (_miniInterval) {
+    clearInterval(_miniInterval);
+    _miniInterval = null;
+  }
+}
+
 (async () => {
   await initBounds();
   await loadTasks();
@@ -126,7 +137,16 @@ let _miniInterval = null;
 // Expose for main process to force-refresh
 window._refreshTasks = loadTasks;
 
-// Cleanup on page unload
-window.addEventListener('beforeunload', () => {
-  if (_miniInterval) clearInterval(_miniInterval);
-});
+// Listen for background-migration events from the main process
+if (window.api && typeof window.api.onTasksMigrated === 'function') {
+  try {
+    window.api.onTasksMigrated((payload) => {
+      if (payload && payload.count > 0) loadTasks();
+    });
+  } catch {}
+}
+
+// Cleanup on page unload (fires when BrowserWindow is destroyed/closed)
+window.addEventListener('beforeunload', _cleanupMini);
+// pagehide is the modern, more reliable event for browser/page lifecycle
+window.addEventListener('pagehide', _cleanupMini);
