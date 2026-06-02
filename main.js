@@ -24,7 +24,9 @@ if (!gotSingleLock) {
   app.quit();
 } else {
   app.on('second-instance', () => {
-    if (mainWindow) {
+    if (_closeHideTimer) { clearTimeout(_closeHideTimer); _closeHideTimer = null; }
+    if (miniWindow && !miniWindow.isDestroyed()) miniWindow.hide();
+    if (mainWindow && !mainWindow.isDestroyed()) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
       mainWindow.focus();
@@ -182,6 +184,7 @@ function createWindow() {
   // 最小化 → 显示桌面小浮窗
   mainWindow.on('minimize', (event) => {
     event.preventDefault();
+    if (_closeHideTimer) { clearTimeout(_closeHideTimer); _closeHideTimer = null; }
     mainWindow.hide();
     if (!miniWindow || miniWindow.isDestroyed()) {
       createMiniWindow();
@@ -536,8 +539,6 @@ ipcMain.handle('mini:getTodayTasks', () => {
 });
 
 ipcMain.handle('summaries:getAll', () => store.getSummaries());
-ipcMain.handle('summaries:getLatest', () => store.getLatestSummary());
-ipcMain.handle('summaries:add', (_event, summary) => store.addSummary(summary));
 ipcMain.handle('summaries:hide', (_event, id) => store.hideSummary(id));
 ipcMain.handle('summaries:show', (_event, id) => store.showSummary(id));
 
@@ -656,6 +657,7 @@ app.on('window-all-closed', () => {
 // macOS Dock click → restore / recreate main window
 app.on('activate', () => {
   if (_closeHideTimer) { clearTimeout(_closeHideTimer); _closeHideTimer = null; }
+  if (miniWindow && !miniWindow.isDestroyed()) miniWindow.hide();
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.show();
     mainWindow.focus();

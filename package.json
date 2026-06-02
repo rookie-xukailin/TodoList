@@ -61,7 +61,7 @@
       "icon": "assets/app-icon-512.png",
       "category": "public.app-category.productivity",
       "artifactName": "TodoList-${version}-${arch}.${ext}",
-      "hardenedRuntime": true,
+      "hardenedRuntime": false,
       "gatekeeperAssess": false
     },
     "dmg": {

@@ -715,8 +715,7 @@ async function init() {
   // Init data
   formatDateHeader(today);
   await refreshCalendarData();
-  calendar.selectDate(today);
-  await taskManager.load(today);
+  calendar.selectDate(today); // triggers taskManager.load via onDateSelect callback
   await summaryMgr.init();
 }
 

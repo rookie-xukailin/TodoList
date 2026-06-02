@@ -1,3 +1,5 @@
+function safeParseJSON(str) { try { return JSON.parse(str); } catch { return {}; } }
+
 // Tasks component
 class TaskManager {
   constructor(listContainer, statsBar, onDataChange) {
@@ -88,7 +90,7 @@ class TaskManager {
           const doneClass = pct === 100 ? ' completed' : '';
           const color = this._getProgressColor(pct);
           const snap = Math.round(pct / 10) * 10;
-          const d = t.details || {};
+          const d = t.details ? safeParseJSON(t.details) : {};
           const hasDetail = !!(d.completion || d.deliverables || d.issues || d.followUp || d.notes);
           return `
         <div class="task-item${doneClass}${disableClass}" data-id="${t.id}">
@@ -232,6 +234,8 @@ class TaskManager {
         await window.api.updateTask(id, { title: newTitle, priority: newPriority });
         if (this.onDataChange) this.onDataChange();
         await this.load(this.currentDate, this.editable, this.emptyMsg);
+      } catch (e) {
+        console.error('Edit save failed:', e);
       } finally {
         this._editingId = null;
       }

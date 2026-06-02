@@ -29,6 +29,17 @@ function _makeOn(channel, cleanupKey) {
   };
 }
 
+// IPC invoke wrapper with timeout to prevent permanent UI freeze if the
+// main process crashes or hangs mid-request.
+function _invoke(channel, timeoutMs, ...args) {
+  return Promise.race([
+    ipcRenderer.invoke(channel, ...args),
+    new Promise((_, reject) =>
+      setTimeout(() => reject(new Error('IPC timeout')), timeoutMs)
+    ),
+  ]);
+}
+
 contextBridge.exposeInMainWorld('api', {
   // Tasks
   getTasksByDate: (date) => ipcRenderer.invoke('tasks:getByDate', date),
@@ -47,8 +58,6 @@ contextBridge.exposeInMainWorld('api', {
 
   // Summaries
   getSummaries: () => ipcRenderer.invoke('summaries:getAll'),
-  getLatestSummary: () => ipcRenderer.invoke('summaries:getLatest'),
-  addSummary: (summary) => ipcRenderer.invoke('summaries:add', summary),
   hideSummary: (id) => ipcRenderer.invoke('summaries:hide', id),
   showSummary: (id) => ipcRenderer.invoke('summaries:show', id),
 
