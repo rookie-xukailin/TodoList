@@ -228,3 +228,18 @@
   - **代码质量**：summary init() 重复 _bindEvents 移除、historyContainer 隐藏清空
   - **终极评级**：资源释放 5/5 | 跨平台 5/5 | 错误处理 4/5 | 打包 4/5 | 迁移 5/5 | 小窗 5/5 | 测试 4/5
   - 全量测试：8套件237用例全部通过，零 P0/P1 残留
+
+## 2026-06-03 — 第16-20轮联动审查 + macOS 个人使用适配
+- **提交哈希**：a590584
+- **走读范围**：5轮模块联动专项审查（IPC 通道完整性 / 数据流一致性 / 生命周期同步 / 事件回调链 / 错误传播链）
+- **发现问题**：25 个（P1: 17, P2: 8, P0: 0）
+- **完成功能**：
+  - **重大修复**：tasks.js details JSON 字符串未解析 Bug——所有已保存任务明细在重新加载后显示为空，用户保存会覆盖全部明细（数据丢失）
+  - **死代码清理**：summaries:getLatest / summaries:add 双端删除（main.js handler + preload.js API + store 内部方法保留供内部使用）
+  - **竞态修复**：minimize 事件清除 _closeHideTimer 防关闭-最小化双重 hide
+  - **竞态修复**：second-instance / macOS activate 增加 miniWindow 隐藏 + isDestroyed 检查
+  - **错误处理**：_startEdit save 增加 catch 块防静默失败，_editingId 在 finally 中兜底清空
+  - **错误处理**：预加载添加 IPC invoke 超时包装器（10s），防主进程崩溃导致渲染进程永久冻结
+  - **优化**：移除 init() 中冗余的 taskManager.load()（selectDate 已通过回调触发加载）
+  - **构建配置**：hardenedRuntime 改为 false（个人使用无需公证）
+  - 全量测试：8套件237用例全部通过
