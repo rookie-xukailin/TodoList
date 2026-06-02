@@ -669,8 +669,7 @@ app.on('activate', () => {
   }
 });
 
-// 确保退出时清理 — before-quit 在所有平台上始终触发;
-// will-quit 仅作补充(已在 before-quit 中完成清理，无需重复)。
+// 确保退出时清理 — before-quit 在所有平台上始终触发
 app.on('before-quit', () => {
   app.isQuitting = true;
   stopMigrateScheduler();
@@ -678,4 +677,6 @@ app.on('before-quit', () => {
     try { clearTimeout(_closeHideTimer); } catch {}
     _closeHideTimer = null;
   }
+  // Destroy tray to prevent ghost icon lingering in the notification area
+  if (tray) { try { tray.destroy(); } catch {} tray = null; }
 });

@@ -17,8 +17,16 @@ class TaskManager {
   }
 
   async load(date, editable, emptyMsg) {
-    // Serialise loads — return the in-flight promise so callers wait.
-    if (this._loadPromise) return this._loadPromise;
+    // If a load is in flight, queue this request so the latest params win.
+    if (this._loadPromise) {
+      this._pendingDate = date;
+      this._pendingEditable = editable !== false;
+      this._pendingMsg = emptyMsg;
+      await this._loadPromise;
+      // If another load was queued while we waited, skip (it'll handle it).
+      if (this._pendingDate !== date) return;
+      this._pendingDate = null;
+    }
     this._loadPromise = (async () => {
       try {
         this.currentDate = date;
@@ -28,6 +36,12 @@ class TaskManager {
         this.render();
       } finally {
         this._loadPromise = null;
+        // Process any queued load that arrived while we were fetching
+        if (this._pendingDate) {
+          const d = this._pendingDate, e = this._pendingEditable, m = this._pendingMsg;
+          this._pendingDate = null;
+          this.load(d, e, m);
+        }
       }
     })();
     return this._loadPromise;
