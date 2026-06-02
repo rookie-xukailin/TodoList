@@ -372,9 +372,18 @@ async function init() {
     hideProgress();
     // Clear the LLM test result-reset timer if it exists
     const llmBtn = document.getElementById('llmTestBtn');
-    if (llmBtn && llmBtn._resetTimer) {
-      try { clearTimeout(llmBtn._resetTimer); } catch {}
-      llmBtn._resetTimer = null;
+    if (llmBtn) {
+      if (llmBtn._resetTimer) {
+        try { clearTimeout(llmBtn._resetTimer); } catch {}
+        llmBtn._resetTimer = null;
+      }
+      // The 15s in-flight test timeout is a closure-scoped setTimeout; if the
+      // window is torn down mid-test, the callback would fire on a destroyed
+      // document. Clear it here so cleanup is deterministic.
+      if (llmBtn._testTimeout) {
+        try { clearTimeout(llmBtn._testTimeout); } catch {}
+        llmBtn._testTimeout = null;
+      }
     }
   }
   window.addEventListener('beforeunload', _cleanupRenderer);
@@ -431,13 +440,24 @@ async function init() {
     let timeoutFired = false;
     const timeout = setTimeout(() => {
       timeoutFired = true;
-      btn.textContent = orig; btn.disabled = false; showToast('连接超时(15s)', 'err');
+      // Guard against firing after the page is torn down — textContent on a
+      // detached node is a no-op (safe), but showToast would throw if
+      // document.body is gone.
+      try {
+        if (document.body && document.body.isConnected !== false) {
+          btn.textContent = orig; btn.disabled = false;
+          showToast('连接超时(15s)', 'err');
+        }
+      } catch {}
     }, 15000);
+    // Expose to the cleanup pass so beforeunload can release it
+    btn._testTimeout = timeout;
     const r = await window.api.llmTest(
       document.getElementById('llmApiUrl').value,
       document.getElementById('llmApiKey').value
     );
     clearTimeout(timeout);
+    btn._testTimeout = null;
     if (timeoutFired) return; // timeout already restored button state
     btn.textContent = r.ok ? '✓ 已连接' : '✗ 失败';
     btn.disabled = false;

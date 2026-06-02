@@ -222,19 +222,25 @@ function createMiniWindow() {
   // We capture the local window in a closure so this listener only acts on
   // THIS window (not whatever `miniWindow` may point to after re-creation).
   const win = miniWindow;
-  win.webContents.on('did-finish-load', () => {
+  const onFinishLoad = () => {
     try {
       if (win && !win.isDestroyed()) {
         win.setAlwaysOnTop(true, 'screen-saver');
         win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
       }
     } catch {}
-  });
+  };
+  win.webContents.on('did-finish-load', onFinishLoad);
 
   // Cleanly release references when the mini window is closed so the
   // GC + setInterval in the renderer can settle. Hide-to-tray callers
-  // (minimize from main) re-create via createMiniWindow.
+  // (minimize from main) re-create via createMiniWindow. We also
+  // detach the did-finish-load listener explicitly — the webContents is
+  // GC'd when the window is destroyed, but removing the listener here
+  // gives us a deterministic teardown and lets V8 collect the closure
+  // (which holds `win`) immediately.
   win.on('closed', () => {
+    try { win.webContents.removeListener('did-finish-load', onFinishLoad); } catch {}
     if (miniWindow === win) {
       miniWindow = null;
     }
@@ -270,11 +276,15 @@ function _checkAndMigrate() {
     const count = store.migrateUnfinishedTasks(now);
     _migratedToday = today;
     if (count > 0) {
-      // Notify renderer (if main window is alive) to refresh today's view
-      if (mainWindow && !mainWindow.isDestroyed()) {
+      // Notify renderer (if main window is alive) to refresh today's view.
+      // webContents.isDestroyed() guard matches the main close-handler: a
+      // window can be torn down between isDestroyed() checks and the actual
+      // send(), so the inner check prevents a "webContents was destroyed"
+      // throw from leaking out of the scheduler.
+      if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
         try { mainWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
       }
-      if (miniWindow && !miniWindow.isDestroyed()) {
+      if (miniWindow && !miniWindow.isDestroyed() && miniWindow.webContents && !miniWindow.webContents.isDestroyed()) {
         try { miniWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
       }
     }
@@ -473,7 +483,9 @@ ipcMain.handle('bg:pickImage', async () => {
     if (stat.size > MAX_BG_BYTES) {
       return { error: '图片太大(>25MB), 请选择更小的图片' };
     }
-    const buf = fs.readFileSync(filePath);
+    // Use async read to avoid blocking the main/UI thread on large files
+    // (the 25MB cap helps but a cap-near file still freezes the UI for ~1s).
+    const buf = await fs.promises.readFile(filePath);
     const ext = path.extname(filePath).toLowerCase().replace('.', '');
     const mime = ext === 'jpg' ? 'jpeg' : ext;
     const dataUrl = `data:image/${mime};base64,${buf.toString('base64')}`;
