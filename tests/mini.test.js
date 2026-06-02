@@ -139,6 +139,27 @@ describe('Mini Window Logic', () => {
       expect(isCleaningUp).toBe(true);
       expect(interval).toBeNull();
     });
+
+    // 2nd-round fix: cleanup must also release the IPC listener wrapper so
+    // the preload's listener map doesn't keep the renderer alive.
+    test('cleanup releases IPC listener subscription', () => {
+      let isCleaningUp = false;
+      let interval = setInterval(() => {}, 10000);
+      let listenerReleased = false;
+      let unsubscribe = () => { listenerReleased = true; };
+      const cleanup = () => {
+        if (isCleaningUp) return;
+        isCleaningUp = true;
+        if (interval) { clearInterval(interval); interval = null; }
+        if (typeof unsubscribe === 'function') {
+          try { unsubscribe(); } catch {}
+          unsubscribe = null;
+        }
+      };
+      cleanup();
+      expect(listenerReleased).toBe(true);
+      expect(unsubscribe).toBeNull();
+    });
   });
 
   // ---- Mini window BrowserWindow options (P0 fix) ----

@@ -118,6 +118,7 @@ document.addEventListener('mouseup', async (e) => {
 // Init
 let _miniInterval = null;
 let _isCleaningUp = false;
+let _unsubscribeMigrated = null; // Cleanup function for IPC listener
 
 function _cleanupMini() {
   if (_isCleaningUp) return;
@@ -125,6 +126,11 @@ function _cleanupMini() {
   if (_miniInterval) {
     clearInterval(_miniInterval);
     _miniInterval = null;
+  }
+  // Remove IPC listener so the wrapper in preload.js releases its reference
+  if (typeof _unsubscribeMigrated === 'function') {
+    try { _unsubscribeMigrated(); } catch {}
+    _unsubscribeMigrated = null;
   }
 }
 
@@ -140,7 +146,7 @@ window._refreshTasks = loadTasks;
 // Listen for background-migration events from the main process
 if (window.api && typeof window.api.onTasksMigrated === 'function') {
   try {
-    window.api.onTasksMigrated((payload) => {
+    _unsubscribeMigrated = window.api.onTasksMigrated((payload) => {
       if (payload && payload.count > 0) loadTasks();
     });
   } catch {}

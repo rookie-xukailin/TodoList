@@ -175,8 +175,10 @@ async function init() {
 
   // Pick image → open crop modal
   pickBgBtn.addEventListener('click', async () => {
-    const dataUrl = await window.api.pickBackgroundImage();
-    if (dataUrl) showCropModal(dataUrl);
+    const result = await window.api.pickBackgroundImage();
+    if (!result) return;
+    if (result.error) { showToast(result.error, 'err'); return; }
+    if (result.dataUrl) showCropModal(result.dataUrl);
   });
 
   resetBgBtn.addEventListener('click', async () => {
@@ -324,8 +326,9 @@ async function init() {
 
   // When the main-process scheduler migrates tasks (e.g. at 8:00 while the
   // app has been left open), refresh today's view so the user sees them.
+  let _unsubscribeMigrated = null;
   if (window.api.onTasksMigrated) {
-    window.api.onTasksMigrated(async (payload) => {
+    _unsubscribeMigrated = window.api.onTasksMigrated(async (payload) => {
       if (!payload || !payload.count) return;
       const t = payload.today || today;
       await taskManager.load(t, true, getEmptyMessage(t));
@@ -333,6 +336,19 @@ async function init() {
       showToast(`已自动迁移 ${payload.count} 项未完成任务`, 'ok');
     });
   }
+
+  // ---- Cleanup on unload: release IPC listener wrapper ----
+  function _cleanupRenderer() {
+    if (typeof _unsubscribeMigrated === 'function') {
+      try { _unsubscribeMigrated(); } catch {}
+      _unsubscribeMigrated = null;
+    }
+    // Clear any pending toast/progress timers
+    hideAllToasts();
+    hideProgress();
+  }
+  window.addEventListener('beforeunload', _cleanupRenderer);
+  window.addEventListener('pagehide', _cleanupRenderer);
 
   // ─── LLM Settings Panel ───
   const llmModal = document.getElementById('llmSettingsModal');

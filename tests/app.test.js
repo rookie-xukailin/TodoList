@@ -389,5 +389,91 @@ describe('App - Tray & Mini Window', () => {
       expect(startScheduler()).toBe(false); // second call no-ops
       clearInterval(interval);
     });
+
+    test('startScheduler is idempotent and clears on stop', () => {
+      let interval = null;
+      const startScheduler = () => {
+        if (interval) return;
+        interval = setInterval(() => {}, 60000);
+      };
+      const stopScheduler = () => {
+        if (interval) { clearInterval(interval); interval = null; }
+      };
+      startScheduler();
+      startScheduler(); // no-op
+      expect(interval).toBeTruthy();
+      stopScheduler();
+      expect(interval).toBeNull();
+      stopScheduler(); // no-op
+      expect(interval).toBeNull();
+    });
+  });
+
+  // ---- bg:pickImage size cap (2nd-round fix) ----
+  describe('Background image size cap', () => {
+    // Replicate the size guard from main.js's bg:pickImage handler
+    function checkBgSize(sizeBytes) {
+      const MAX_BG_BYTES = 25 * 1024 * 1024;
+      if (sizeBytes > MAX_BG_BYTES) return { error: '图片太大(>25MB)' };
+      return { ok: true };
+    }
+
+    test('under the cap passes', () => {
+      expect(checkBgSize(5 * 1024 * 1024)).toEqual({ ok: true });
+    });
+
+    test('exactly at the cap passes', () => {
+      expect(checkBgSize(25 * 1024 * 1024)).toEqual({ ok: true });
+    });
+
+    test('over the cap is rejected with an error message', () => {
+      const r = checkBgSize(26 * 1024 * 1024);
+      expect(r).toHaveProperty('error');
+      expect(r.error).toMatch(/25/);
+    });
+  });
+
+  // ---- Window close uses local ref (2nd-round fix) ----
+  describe('Window close hides via local ref', () => {
+    test('captured window is hidden, not the global one', () => {
+      // Simulate: a stale `win` ref must not call hide() on a newer window
+      // that has taken over the global slot. Inline the close-handler body
+      // to avoid scheduling a real setTimeout (Jest tracks open handles).
+      const calls = [];
+      const winA = { isDestroyed: () => false, hide: () => calls.push('A') };
+      const winB = { isDestroyed: () => false, hide: () => calls.push('B') };
+      let miniWindow = winA;
+      const local = miniWindow;
+      miniWindow = winB; // global rotates to a new window
+      // Inline: same logic as the main.js close handler, no timer
+      try { if (local && !local.isDestroyed()) local.hide(); } catch {}
+      expect(calls).toEqual(['A']); // only A, not B
+    });
+
+    test('destroyed local ref is a no-op (does not throw)', () => {
+      const calls = [];
+      const win = { isDestroyed: () => true, hide: () => calls.push('hide') };
+      try { if (win && !win.isDestroyed()) win.hide(); } catch {}
+      expect(calls).toEqual([]);
+    });
+
+    test('closed handler only nulls the global if it still points to us', () => {
+      // Mirrors main.js's miniWindow.on('closed') guard: only null the
+      // global when it still references this window (avoid clobbering a
+      // newer instance that took its place).
+      let miniWindow = { id: 1 };
+      const win = miniWindow;
+      // Simulate a newer window replacing the global
+      miniWindow = { id: 2 };
+      // Closed handler for `win` fires:
+      if (miniWindow === win) { miniWindow = null; }
+      expect(miniWindow).toEqual({ id: 2 }); // unchanged
+
+      // Now simulate the matching case where this window is still the global
+      const win2 = { id: 3 };
+      let g = win2;
+      if (g === win2) { g = null; }
+      expect(g).toBeNull();
+    });
   });
 });

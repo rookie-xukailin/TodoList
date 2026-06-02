@@ -148,7 +148,11 @@ function createWindow() {
       try { mainWindow.webContents.executeJavaScript(
         "var t=document.createElement('div');t.className='tray-toast';t.textContent='已隐藏到系统托盘，双击图标可重新打开';document.body.appendChild(t);setTimeout(function(){t.style.opacity=0;setTimeout(function(){t.remove();},600)},3500);"
       ); } catch {}
-      setTimeout(() => { mainWindow.hide(); }, 700);
+      // Capture local ref so we don't act on a different window after re-create.
+      const win = mainWindow;
+      setTimeout(() => {
+        try { if (win && !win.isDestroyed()) win.hide(); } catch {}
+      }, 700);
     }
   });
 
@@ -197,12 +201,15 @@ function createMiniWindow() {
   // Show in all virtual desktops / workspaces; visible even during
   // full-screen presentations on Windows.
   try { miniWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true }); } catch {}
-  // Re-assert topmost after page finishes loading (some platforms reset it)
-  miniWindow.webContents.on('did-finish-load', () => {
+  // Re-assert topmost after page finishes loading (some platforms reset it).
+  // We capture the local window in a closure so this listener only acts on
+  // THIS window (not whatever `miniWindow` may point to after re-creation).
+  const win = miniWindow;
+  win.webContents.on('did-finish-load', () => {
     try {
-      if (miniWindow && !miniWindow.isDestroyed()) {
-        miniWindow.setAlwaysOnTop(true, 'screen-saver');
-        miniWindow.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
+      if (win && !win.isDestroyed()) {
+        win.setAlwaysOnTop(true, 'screen-saver');
+        win.setVisibleOnAllWorkspaces(true, { visibleOnFullScreen: true });
       }
     } catch {}
   });
@@ -210,8 +217,10 @@ function createMiniWindow() {
   // Cleanly release references when the mini window is closed so the
   // GC + setInterval in the renderer can settle. Hide-to-tray callers
   // (minimize from main) re-create via createMiniWindow.
-  miniWindow.on('closed', () => {
-    miniWindow = null;
+  win.on('closed', () => {
+    if (miniWindow === win) {
+      miniWindow = null;
+    }
   });
 }
 
@@ -420,13 +429,20 @@ ipcMain.handle('bg:pickImage', async () => {
   if (result.canceled || result.filePaths.length === 0) return null;
   const filePath = result.filePaths[0];
   try {
+    // Reject anything larger than 25 MB to avoid loading huge files into memory
+    // and a data URL that the renderer can't realistically use as a background.
+    const MAX_BG_BYTES = 25 * 1024 * 1024;
+    const stat = fs.statSync(filePath);
+    if (stat.size > MAX_BG_BYTES) {
+      return { error: '图片太大(>25MB), 请选择更小的图片' };
+    }
     const buf = fs.readFileSync(filePath);
     const ext = path.extname(filePath).toLowerCase().replace('.', '');
     const mime = ext === 'jpg' ? 'jpeg' : ext;
     const dataUrl = `data:image/${mime};base64,${buf.toString('base64')}`;
-    return dataUrl;
+    return { dataUrl };
   } catch {
-    return null;
+    return { error: '读取图片失败' };
   }
 });
 
