@@ -7,9 +7,11 @@ const Store = require('./src/store');
 const IS_MAC = process.platform === 'darwin';
 const IS_WIN = process.platform === 'win32';
 
-// Report directory helper — uses app.isPackaged (reliable cross-platform)
+// Report directory helper — use userData in packaged mode (writable
+// cross-platform) and __dirname in dev mode. Writing inside the .app bundle
+// on macOS or Program Files on Windows fails with EACCES.
 function reportDir(type) {
-  const base = app.isPackaged ? path.dirname(app.getPath('exe')) : __dirname;
+  const base = app.isPackaged ? app.getPath('userData') : __dirname;
   const dir = path.join(base, 'Report', type);
   ensureDir(dir);
   return dir;
@@ -347,7 +349,7 @@ function _checkAndMigrate() {
     const now = new Date();
     if (now.getHours() < 8) return; // Only after 8:00 local time
     _performMigration();
-  } catch {}
+  } catch (e) { console.error('Migration check failed:', e && e.message); }
 }
 
 function startMigrateScheduler() {
@@ -360,10 +362,10 @@ function startMigrateScheduler() {
   _scheduleNext8amCheck();
 
   // 3. Run immediately on startup (handles case where app was launched after 8am)
-  const now = new Date();
-  if (now.getHours() >= 8) {
-    _performMigration();
-  }
+  try {
+    const now = new Date();
+    if (now.getHours() >= 8) _performMigration();
+  } catch (e) { console.error('Startup migration failed:', e); }
 }
 
 function stopMigrateScheduler() {
@@ -462,7 +464,7 @@ ipcMain.handle('report:open', (_e, type, name) => {
   const dir = typeMap[type] || type;
   const filePath = path.join(reportDir(dir), name);
   if (fs.existsSync(filePath)) {
-    require('electron').shell.openPath(filePath);
+    require('electron').shell.openPath(filePath).catch(err => console.error('Failed to open report:', err));
   }
 });
 

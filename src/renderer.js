@@ -661,6 +661,7 @@ async function init() {
 
   // === Analysis button ===
   document.getElementById('llmAnalysisBtn').addEventListener('click', async () => {
+    try {
     const tasks = await window.api.getTasksInRange(getCurrentWeek().start, getCurrentWeek().end);
     if (tasks.length === 0) { showToast('本周暂无任务'); return; }
     if (!hasLLM()) { showToast('请先在 ⚙️ 中配置 LLM', 'err'); return; }
@@ -699,6 +700,10 @@ async function init() {
       hideProgress();
       showToast('分析失败: ' + (r.error||'无响应'), 'err');
     }
+    } catch (e) {
+      hideProgress();
+      showToast('分析导出失败: ' + (e && e.message || '未知错误'), 'err');
+    }
   });
 
   function nextSunday() {
@@ -715,4 +720,4 @@ async function init() {
   await summaryMgr.init();
 }
 
-document.addEventListener('DOMContentLoaded', init);
+document.addEventListener('DOMContentLoaded', () => { init().catch(e => console.error('Init failed:', e)); });
