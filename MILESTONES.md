@@ -257,3 +257,13 @@
   - **死代码清理**：删除 renderer.js 中无调用者 nextSunday() 函数
   - 5 轮全量代码走读审计（跨天/跨月/跨年/资源泄露 4 个维度），共确认 17 个问题，修复 15 个
   - 全量测试：8套件237用例全部通过
+
+## 2026-06-04 — LLM分析按钮修复 + 诊断日志
+- **提交哈希**：0cb8a29 / 779633b
+- **完成功能**：
+  - **BUG修复**：DeepSeek v4 API 默认启用 thinking 模式，响应 content[0] 为 thinking 块（无 .text 字段），导致 `chatAnthropic` 取 `content[0].text` 为 undefined → 抛出 "Empty response from LLM"
+  - 请求中添加 `thinking: { type: 'disabled' }` 禁用思考模式
+  - 响应解析改用 `find(c => c.type === 'text')` 安全查找 text 块
+  - main.js `llm:generate` handler 添加请求参数和错误详情诊断日志
+  - renderer.js 错误路径添加 `console.error` 日志
+  - 全量测试：8套件237用例全部通过
