@@ -1,11 +1,13 @@
-# TodoList
+# TodoList v1.0.0
 
-小清新风格的跨平台桌面待办事项应用，基于 Electron 构建，同一份代码支持 Windows 和 macOS。
+> 发布于 2026-06-04 | Windows · macOS
+
+小清新风格的跨平台桌面待办事项应用，基于 Electron 41 构建。同一份代码，仅打包方式不同，即可同时在 Windows 和 macOS 上运行，功能完全一致。
 
 ## 平台
 
-- Windows 10 / Windows 11 (x64)
-- macOS 12+ (x64 / arm64)
+- Windows 10 / Windows 11 (x64) — NSIS 安装包
+- macOS 12+ (x64 / arm64) — DMG / ZIP
 
 ## 功能
 
