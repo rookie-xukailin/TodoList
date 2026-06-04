@@ -90,10 +90,15 @@ async function chatAnthropic(base, apiKey, systemPrompt, userContent, opts) {
     model: opts.model || 'claude-sonnet-4-20250514', max_tokens: opts.maxTokens || 4096,
     system: systemPrompt, messages: [{ role: 'user', content: userContent }],
     temperature: opts.temperature ?? 0.3,
+    // Disable thinking mode to avoid content[0] being a thinking block
+    // (DeepSeek v4 defaults to thinking=enabled, which breaks content[0].text)
+    thinking: { type: 'disabled' },
   }), 60000);
   const r = await _safeJSON(raw);
   if (r.error) throw new Error(r.error.message || 'API error');
-  const text = r.content?.[0]?.text || '';
+  // Find the first text-type content block (DeepSeek v4 may interleave
+  // thinking blocks; the text we need is in a block with type:'text').
+  const text = (r.content || []).find(c => c && c.type === 'text')?.text || '';
   if (!text) throw new Error('Empty response from LLM');
   return text.trim();
 }
