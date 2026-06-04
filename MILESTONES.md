@@ -243,3 +243,17 @@
   - **优化**：移除 init() 中冗余的 taskManager.load()（selectDate 已通过回调触发加载）
   - **构建配置**：hardenedRuntime 改为 false（个人使用无需公证）
   - 全量测试：8套件237用例全部通过
+
+## 2026-06-04 — 第7轮走读：长期运行BUG修复(跨天/跨月/跨年/资源泄露)
+- **提交哈希**：d6622da
+- **完成功能**：
+  - **跨天BUG修复**：renderer.js today 变量改为动态 todayLocalStr() 调用，修复跨天后导出/空状态/迁移回调使用过期日期
+  - **跨天BUG修复**：calendar.js render() 中使用 todayLocalStr() 替代 this.today，修复跨天后日历高亮错位
+  - **资源泄露修复**：store.js 新增 _cleanOrphanFiles()，启动时清理孤儿 .tmp.<PID> 文件，仅保留最近 5 个 .corrupt.*.bak
+  - **资源泄露修复**：renderer.js 新增 _isExporting 导出互斥锁，防止并发导出时进度条 _selfHideTimer 被覆盖泄漏
+  - **资源泄露修复**：llm.js res error handler 中增加 req.destroy() 调用，防止 socket 泄漏
+  - **资源泄露修复**：main.js _performMigration 包裹 try-catch，失败时不设置 _migratedToday 确保下次轮询重试
+  - **资源泄露修复**：mini.js async IIFE 中检查 _isCleaningUp 标志，防止 unload 后创建多余定时器
+  - **死代码清理**：删除 renderer.js 中无调用者 nextSunday() 函数
+  - 5 轮全量代码走读审计（跨天/跨月/跨年/资源泄露 4 个维度），共确认 17 个问题，修复 15 个
+  - 全量测试：8套件237用例全部通过
