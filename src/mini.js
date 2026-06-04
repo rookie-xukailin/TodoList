@@ -163,6 +163,7 @@ function _cleanupMini() {
 
 (async () => {
   await initBounds();
+  if (_isCleaningUp) return;
   await loadTasks();
   _miniInterval = setInterval(() => { loadTasks().catch(e => console.error('mini refresh failed:', e)); }, 10000);
 })().catch(e => console.error('mini init failed:', e));

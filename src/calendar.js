@@ -104,7 +104,7 @@ class Calendar {
 
       let cssClass = 'calendar-cell';
       if (isOtherMonth) cssClass += ' other-month';
-      if (dateStr === this.today) cssClass += ' today';
+      if (dateStr === todayLocalStr()) cssClass += ' today';
       if (dateStr === this.selectedDate) cssClass += ' selected';
 
       html += `<div class="${cssClass}" data-date="${dateStr}">`;

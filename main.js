@@ -331,8 +331,14 @@ function _performMigration() {
   }
   if (_migratedToday === today) return 0; // Already migrated today
 
-  const count = store.migrateUnfinishedTasks(now);
-  _migratedToday = today;
+  let count = 0;
+  try {
+    count = store.migrateUnfinishedTasks(now);
+    _migratedToday = today;
+  } catch (e) {
+    console.error('Migration failed:', e && e.message);
+    return 0;
+  }
 
   if (count > 0) {
     // Notify main window (if alive) to refresh today's view

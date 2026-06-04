@@ -25,6 +25,7 @@ async function init() {
   const toggleHistoryBtn = document.getElementById('toggleHistoryBtn');
 
   const today = todayLocalStr();
+  let _isExporting = false; // Export mutex: prevent concurrent progress-bar races
 
   // Format date display
   function formatDateHeader(dateStr) {
@@ -77,7 +78,7 @@ async function init() {
     const cat = getDateCategory(dateStr);
     if (cat === 'past') return '那天还没有计划，从今天开始制定计划吧';
     if (cat === 'future-far') return '暂时只支持本周的计划';
-    if (dateStr === today) return '今天还没有计划，添加一个吧';
+    if (dateStr === todayLocalStr()) return '今天还没有计划，添加一个吧';
     return '还没有计划，添加一个吧';
   }
 
@@ -344,7 +345,7 @@ async function init() {
   if (window.api.onTasksMigrated) {
     _unsubscribeMigrated = window.api.onTasksMigrated(async (payload) => {
       if (!payload || !payload.count) return;
-      const t = payload.today || today;
+      const t = payload.today || todayLocalStr();
       await taskManager.load(t, true, getEmptyMessage(t));
       await refreshCalendarData();
       showToast(`已自动迁移 ${payload.count} 项未完成任务`, 'ok');
@@ -613,10 +614,13 @@ async function init() {
 
   // === Export today ===
   document.getElementById('exportTodayBtn').addEventListener('click', async () => {
+    if (_isExporting) return;
+    _isExporting = true;
+    try {
     document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
-    const tasks = await window.api.getTasksByDate(today);
+    const tasks = await window.api.getTasksByDate(todayLocalStr());
     if (tasks.length === 0) { showToast('今日暂无任务'); return; }
-    const dateLabel = `${today} ${['日','一','二','三','四','五','六'][new Date().getDay()]}`;
+    const dateLabel = `${todayLocalStr()} ${['日','一','二','三','四','五','六'][new Date().getDay()]}`;
 
     if (hasLLM() && llmSettings.dailyTemplate) {
       showProgress('正在收集数据...', 10);
@@ -633,10 +637,16 @@ async function init() {
     } else {
       try { const filePath = await window.api.exportToday(tasks); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { showToast('导出失败: '+e.message,'err'); }
     }
+    } finally {
+      _isExporting = false;
+    }
   });
 
   // === Export week ===
   document.getElementById('exportWeekBtn').addEventListener('click', async () => {
+    if (_isExporting) return;
+    _isExporting = true;
+    try {
     document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
     const tasks = await window.api.getTasksInRange(getCurrentWeek().start, getCurrentWeek().end);
     if (tasks.length === 0) { showToast('本周暂无任务'); return; }
@@ -657,10 +667,16 @@ async function init() {
     } else {
       try { const filePath = await window.api.exportWeek(tasks); showToast('已保存至 ' + filePath, 'ok'); } catch(e) { showToast('导出失败: '+e.message,'err'); }
     }
+    } finally {
+      _isExporting = false;
+    }
   });
 
   // === Analysis button ===
   document.getElementById('llmAnalysisBtn').addEventListener('click', async () => {
+    if (_isExporting) return;
+    _isExporting = true;
+    try {
     try {
     const tasks = await window.api.getTasksInRange(getCurrentWeek().start, getCurrentWeek().end);
     if (tasks.length === 0) { showToast('本周暂无任务'); return; }
@@ -704,13 +720,10 @@ async function init() {
       hideProgress();
       showToast('分析导出失败: ' + (e && e.message || '未知错误'), 'err');
     }
+    } finally {
+      _isExporting = false;
+    }
   });
-
-  function nextSunday() {
-    const d = new Date(getCurrentWeek().end + 'T00:00:00');
-    d.setDate(d.getDate() + 1);
-    return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
-  }
 
   // Init data
   formatDateHeader(today);

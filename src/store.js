@@ -7,6 +7,7 @@ class Store {
     this.dataPath = path.join(app.getPath('userData'), 'data.json');
     this.data = { tasks: [], summaries: [] };
     this._load();
+    this._cleanOrphanFiles();
   }
 
   _load() {
@@ -31,6 +32,37 @@ class Store {
         }
       } catch {}
       this.data = { tasks: [], summaries: [], settings: {} };
+    }
+  }
+
+  _cleanOrphanFiles() {
+    try {
+      const dir = path.dirname(this.dataPath);
+      if (!fs.existsSync(dir)) return;
+      const files = fs.readdirSync(dir);
+
+      // Always remove orphaned .tmp.<PID> files from previous process runs
+      for (const f of files) {
+        if (f.startsWith('data.json.tmp.')) {
+          try { fs.unlinkSync(path.join(dir, f)); } catch {}
+        }
+      }
+
+      // Keep only the 5 most recent .corrupt.*.bak files for potential recovery
+      const corruptFiles = files
+        .filter(f => f.startsWith('data.json.corrupt.') && f.endsWith('.bak'))
+        .map(f => {
+          const fullPath = path.join(dir, f);
+          try { return { path: fullPath, mtime: fs.statSync(fullPath).mtimeMs }; }
+          catch { return { path: fullPath, mtime: 0 }; }
+        })
+        .sort((a, b) => b.mtime - a.mtime);
+
+      for (let i = 5; i < corruptFiles.length; i++) {
+        try { fs.unlinkSync(corruptFiles[i].path); } catch {}
+      }
+    } catch {
+      // Silent — orphan cleanup is best-effort only
     }
   }
 

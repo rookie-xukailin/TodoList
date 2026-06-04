@@ -44,7 +44,7 @@ function request(method, urlStr, headers, body, timeoutMs) {
         try { settledResolve(Buffer.concat(chunks).toString('utf-8')); }
         catch (e) { settledReject(new Error('Decode failed: ' + e.message)); }
       });
-      res.on('error', (err) => { try { res.destroy(); } catch {} ; settledReject(err); });
+      res.on('error', (err) => { try { res.destroy(); } catch {} ; try { req.destroy(); } catch {} ; settledReject(err); });
     });
     let settled = false;
     const settledResolve = (v) => { if (settled) return; settled = true; try { resolve(v); } catch {} };
