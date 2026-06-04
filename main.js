@@ -7,11 +7,19 @@ const Store = require('./src/store');
 const IS_MAC = process.platform === 'darwin';
 const IS_WIN = process.platform === 'win32';
 
-// Report directory helper — use userData in packaged mode (writable
-// cross-platform) and __dirname in dev mode. Writing inside the .app bundle
-// on macOS or Program Files on Windows fails with EACCES.
+// Report directory helper:
+// - macOS packaged: .app bundle is read-only → use userData (~/Library/...)
+// - Windows/Linux packaged: install dir is writable → use exe directory
+// - Dev mode: always use __dirname (project root)
 function reportDir(type) {
-  const base = app.isPackaged ? app.getPath('userData') : __dirname;
+  let base;
+  if (!app.isPackaged) {
+    base = __dirname;
+  } else if (IS_MAC) {
+    base = app.getPath('userData');
+  } else {
+    base = path.dirname(process.execPath);
+  }
   const dir = path.join(base, 'Report', type);
   ensureDir(dir);
   return dir;
