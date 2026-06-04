@@ -424,8 +424,38 @@ async function init() {
     llmModal.style.display = 'flex';
     document.getElementById('llmApiUrl').value = llmSettings.apiUrl || '';
     document.getElementById('llmApiKey').value = llmSettings.apiKey || '';
-    const defaultDaily = '## 今日工作进展\n\n{{tasks}}\n\n## 风险与问题\n{{issues}}\n\n## 明日计划\n待定';
-    const defaultWeekly = '## 本周工作总结 ({{weekRange}})\n\n### 完成情况\n{{tasks}}\n\n### 数据统计\n{{stats}}\n\n### 下周计划\n待定';
+    const defaultDaily = [
+      '# 今日工作进展',
+      '',
+      '{{tasks}}',
+      '',
+      '## 跨日任务关联分析',
+      '> 分析今日任务与昨日未完成任务的承接关系：哪些是延续性工作、哪些是新启动项、哪些已收尾关闭',
+      '',
+      '## 风险与问题',
+      '{{issues}}',
+      '',
+      '## 明日计划',
+      '> 基于今日进展和遗留问题，明确明日优先级最高的 3 项重点工作',
+    ].join('\n');
+    const defaultWeekly = [
+      '# 本周工作总结（{{weekRange}}）',
+      '',
+      '## 一、完成情况',
+      '{{tasks}}',
+      '',
+      '## 二、数据统计',
+      '{{stats}}',
+      '',
+      '## 三、关键成果与亮点',
+      '> 本周最具价值的 2-3 项产出，以及它们对项目的实际影响',
+      '',
+      '## 四、风险与遗留问题',
+      '{{issues}}',
+      '',
+      '## 五、下周规划',
+      '> 下周优先级排序，预估工作量与依赖关系',
+    ].join('\n');
     document.getElementById('llmDailyTemplate').value = llmSettings.dailyTemplate || defaultDaily;
     document.getElementById('llmWeeklyTemplate').value = llmSettings.weeklyTemplate || defaultWeekly;
   });
@@ -542,25 +572,35 @@ async function init() {
   function hasLLM() { return !!(llmSettings.apiUrl && llmSettings.apiKey); }
 
   function buildTaskText(tasks, dateLabel) {
+    // Build a structured, detailed task report for the LLM to work with.
+    // Include all fields so the LLM can write rich, professional prose instead
+    // of just listing task titles.
     let text = dateLabel + '\n';
     tasks.forEach((t, i) => {
-      text += `\n任务${i+1}：${t.title} (优先级:${t.priority||'P2'}, 进度:${t.progress??0}%)\n`;
+      const pct = t.progress ?? 0;
+      const status = pct === 100 ? '已完成' : pct > 0 ? '进行中' : '待启动';
+      text += `\n任务${i+1}：${t.title}`;
+      text += `\n  优先级：${t.priority||'P2'}  |  进度：${pct}%  |  状态：${status}`;
       if (t.details) {
         try {
           const d = JSON.parse(t.details);
-          if (d.completion) text += `  完成情况: ${d.completion}\n`;
-          if (d.deliverables) text += `  产出交付: ${d.deliverables}\n`;
-          if (d.issues) text += `  遇到的问题: ${d.issues}\n`;
-          if (d.followUp) text += `  后续跟进: ${d.followUp}\n`;
-          if (d.notes) text += `  备注: ${d.notes}\n`;
+          if (d.completion) text += `\n  完成情况：${d.completion}`;
+          if (d.deliverables) text += `\n  产出交付：${d.deliverables}`;
+          if (d.issues) text += `\n  遇到的问题：${d.issues}`;
+          if (d.followUp) text += `\n  后续跟进：${d.followUp}`;
+          if (d.notes) text += `\n  自由备注：${d.notes}`;
         } catch {}
       }
+      text += '\n';
     });
     return text;
   }
 
-  async function smartExport(tasks, template, dateLabel, fileName) {
+  async function smartExport(tasks, template, dateLabel, opts) {
     if (!hasLLM() || !template) return null;
+    const { systemPrompt, extraContext } = (opts || {});
+    const effectivePrompt = systemPrompt ||
+      '你是工作汇报助手。根据任务数据按用户模板生成HTML汇报。只输出完整HTML代码，用微软雅黑。';
     try {
       const rawData = buildTaskText(tasks, dateLabel);
       const total = tasks.length, completed = tasks.filter(t => (t.progress??0)===100).length;
@@ -576,7 +616,7 @@ async function init() {
       });
       if (!issuesText) issuesText = '无';
 
-      const userContent = (template || '')
+      let userContent = (template || '')
         .replace(/{{tasks}}/g, rawData)
         .replace(/{{stats}}/g, statsText)
         .replace(/{{total}}/g, String(total))
@@ -585,9 +625,14 @@ async function init() {
         .replace(/{{weekRange}}/g, dateLabel)
         .replace(/{{issues}}/g, issuesText);
 
+      // Append extra context (e.g. yesterday's unfinished tasks for daily report)
+      if (extraContext) {
+        userContent += '\n\n---\n' + extraContext;
+      }
+
       showProgress('正在连接 AI...', 30);
       const r = await window.api.llmGenerate({
-        systemPrompt: '你是工作汇报助手。根据任务数据按用户模板生成HTML汇报。只输出完整HTML代码，用微软雅黑。',
+        systemPrompt: effectivePrompt,
         userContent,
         opts: { temperature: 0.4, maxTokens: 4096 },
       });
@@ -624,7 +669,36 @@ async function init() {
 
     if (hasLLM() && llmSettings.dailyTemplate) {
       showProgress('正在收集数据...', 10);
-      const llmResult = await smartExport(tasks, llmSettings.dailyTemplate, dateLabel, 'today');
+      // Fetch yesterday's tasks for cross-day correlation analysis
+      const yesterday = new Date(); yesterday.setDate(yesterday.getDate() - 1);
+      const ys = `${yesterday.getFullYear()}-${String(yesterday.getMonth()+1).padStart(2,'0')}-${String(yesterday.getDate()).padStart(2,'0')}`;
+      const yesterdayTasks = await window.api.getTasksByDate(ys);
+      const unfinished = yesterdayTasks.filter(t => (t.progress ?? 0) < 100);
+      let extraContext = '';
+      if (unfinished.length > 0) {
+        extraContext = '【昨日未完成任务（用于跨日关联分析）】\n' + buildTaskText(unfinished, ys);
+      }
+      const dailyPrompt = [
+        '你是一名资深技术项目经理，正在为技术团队负责人撰写每日工作进展汇报。',
+        '读者期望看到：结构清晰、逻辑严密、用词精准专业的汇报，而非简单罗列。',
+        '',
+        '撰写要求：',
+        '1. 每个任务用 1-2 句专业语言概括其工作内容，不要让读者再猜这是在做什么',
+        '2. 分析今日任务与昨日未完成任务之间的承接关系：延续性工作标明进度变化，新启动任务说明背景，收尾任务点明闭环',
+        '3. 风险描述要具体，说明影响范围和当前应对策略，不要泛泛写"暂无风险"',
+        '4. 明日计划必须有可执行性和优先级排序，不要写空洞的"继续推进"',
+        '5. 全文使用技术行业规范用语，如：交付、联调、上线、回归、里程碑、阻塞、排期等',
+        '',
+        '输出格式：',
+        '- 使用微软雅黑字体，白色背景 + 卡片式布局',
+        '- 标题使用 #2C3E2D 深色，重点数据用 #4CAF50 绿色',
+        '- 不同板块之间以浅色分隔线区分，排版工整',
+        '- 只输出完整 HTML 代码，不要任何解释文字',
+      ].join('\n');
+      const llmResult = await smartExport(tasks, llmSettings.dailyTemplate, dateLabel, {
+        systemPrompt: dailyPrompt,
+        extraContext,
+      });
       if (llmResult && llmResult.html) {
         showProgress('正在保存...', 90);
         const filePath = await window.api.exportToday(tasks, llmResult.html);
@@ -654,7 +728,28 @@ async function init() {
 
     if (hasLLM() && llmSettings.weeklyTemplate) {
       showProgress('正在收集数据...', 10);
-      const llmResult = await smartExport(tasks, llmSettings.weeklyTemplate, dateLabel, 'week');
+      const weeklyPrompt = [
+        '你是一名资深技术项目经理，正在为技术团队负责人撰写本周工作总结。',
+        '这是一份需要展示团队产出价值的正式周报，不能只是任务列表的简单翻译。',
+        '',
+        '撰写要求：',
+        '1. 「完成情况」中每个任务用专业、精炼的语言概括，体现工作量和技术深度',
+        '2. 「数据统计」要形成趋势判断：完成率高低的原因分析，与上周的对比感受',
+        '3. 「关键成果」要提炼本周最具价值的 2-3 项产出，说明对项目里程碑的实际推动',
+        '4. 「风险与遗留」要区分"已缓解"和"持续关注"两类，不能混为一谈',
+        '5. 「下周规划」要具体到可执行的行动项，标注预估工期和依赖项',
+        '6. 全文使用技术行业规范用语，语气自信但不浮夸',
+        '',
+        '输出格式：',
+        '- 使用微软雅黑字体，白色背景 + 卡片式布局',
+        '- 标题使用 #2C3E2D 深色，关键数据用 #4CAF50 绿色突出',
+        '- 板块之间以浅色分隔线区分，层级分明',
+        '- 数据统计区域可用浅灰底色卡片突出展示',
+        '- 只输出完整 HTML 代码，不要任何解释文字',
+      ].join('\n');
+      const llmResult = await smartExport(tasks, llmSettings.weeklyTemplate, dateLabel, {
+        systemPrompt: weeklyPrompt,
+      });
       if (llmResult && llmResult.html) {
         showProgress('正在保存...', 90);
         const filePath = await window.api.exportWeek(tasks, llmResult.html);
@@ -697,7 +792,29 @@ async function init() {
       if (!stuckText) stuckText='\n本周无反复迁移的任务';
 
       showProgress('正在连接 AI...', 30);
-      const systemPrompt = '你是工作数据分析师。请根据提供的任务数据生成一份完整的HTML分析报告。报告必须包含以下两个板块：\n\n## 板块1：效率趋势\n- 以表格展示本周每天的任务数量和完成数量\n- 指出效率最高的日期和最低的日期\n- 分析可能的原因\n\n## 板块2：卡点任务分析\n- 列出进度停滞、反复出现的任务\n- 分析可能的阻塞原因\n- 给出改进建议\n\n要求：使用微软雅黑字体，白色背景卡片布局，标题使用#4CAF50绿色，代码块用浅灰背景。只输出完整HTML，不要解释。';
+      const systemPrompt = [
+        '你是一名资深技术团队的效能分析师，负责对团队本周的工作数据进行分析并输出报告。',
+        '',
+        '报告必须包含两个板块：',
+        '',
+        '## 板块1：效率趋势',
+        '- 以表格展示本周每天的任务数量和完成数量',
+        '- 计算日完成率，标注效率最高和最低的日期',
+        '- 分析效率波动的可能原因（如：周一规划日、周三集中交付、周五收尾等）',
+        '- 给出整体效率评价和改进建议',
+        '',
+        '## 板块2：卡点任务分析',
+        '- 识别进度停滞或反复出现的任务',
+        '- 分析可能的阻塞原因（技术难度/依赖未就绪/优先级被挤占等）',
+        '- 给出具体、可操作的改进建议',
+        '',
+        '输出格式：',
+        '- 使用微软雅黑字体，白色背景卡片布局',
+        '- 标题使用 #4CAF50 绿色，数据表格使用浅灰间隔行',
+        '- 关键数字用大号字体突出',
+        '- 分析结论用引用块样式呈现',
+        '- 只输出完整 HTML 代码，不要任何解释',
+      ].join('\n');
 
       const userContent = `本周（${getCurrentWeek().start} ~ ${getCurrentWeek().end}）任务数据：\n${perDay}\n\n任务总数：${tasks.length}项\n\n卡点任务：${stuckText}`;
 
