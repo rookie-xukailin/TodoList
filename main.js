@@ -598,9 +598,16 @@ ipcMain.handle('llm:test', async (_e, url, key) => {
 ipcMain.handle('llm:generate', async (_e, options) => {
   try {
     const s = store.getLLMSettings();
+    console.error('[llm:generate] url:', (s.apiUrl || '').substring(0, 80));
+    console.error('[llm:generate] keyLen:', (s.apiKey || '').length);
+    console.error('[llm:generate] systemPromptLen:', (options.systemPrompt || '').length);
+    console.error('[llm:generate] userContentLen:', (options.userContent || '').length);
+    console.error('[llm:generate] opts:', JSON.stringify(options.opts || {}));
     const text = await LLM.chat(s.apiUrl, s.apiKey, options.systemPrompt, options.userContent, options.opts);
+    console.error('[llm:generate] OK, textLen:', (text || '').length);
     return { ok: true, text };
   } catch (e) {
+    console.error('[llm:generate] ERROR:', e && e.message, e && e.stack);
     return { ok: false, error: e.message };
   }
 });

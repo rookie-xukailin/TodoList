@@ -677,49 +677,50 @@ async function init() {
     if (_isExporting) return;
     _isExporting = true;
     try {
-    try {
-    const tasks = await window.api.getTasksInRange(getCurrentWeek().start, getCurrentWeek().end);
-    if (tasks.length === 0) { showToast('本周暂无任务'); return; }
-    if (!hasLLM()) { showToast('请先在 ⚙️ 中配置 LLM', 'err'); return; }
+      document.querySelectorAll('.edit-modal-overlay').forEach(el => el.remove());
+      const tasks = await window.api.getTasksInRange(getCurrentWeek().start, getCurrentWeek().end);
+      if (tasks.length === 0) { showToast('本周暂无任务'); return; }
+      if (!hasLLM()) { showToast('请先在 ⚙️ 中配置 LLM', 'err'); return; }
 
-    showProgress('正在收集数据...', 10);
-    const days = [...new Set(tasks.map(t => t.date))].sort();
-    let perDay = '';
-    days.forEach(d => {
-      const dt = tasks.filter(t => t.date === d);
-      perDay += `\n${d}: ${dt.length}项, 完成${dt.filter(t=>(t.progress??0)===100).length}项`;
-    });
+      showProgress('正在收集数据...', 10);
+      const days = [...new Set(tasks.map(t => t.date))].sort();
+      let perDay = '';
+      days.forEach(d => {
+        const dt = tasks.filter(t => t.date === d);
+        perDay += `\n${d}: ${dt.length}项, 完成${dt.filter(t=>(t.progress??0)===100).length}项`;
+      });
 
-    const stuckMap = {};
-    tasks.forEach(t => { if ((t.progress??0)<100 && (t.progress??0)>0) { const k=t.title; if(!stuckMap[k])stuckMap[k]=[]; stuckMap[k].push({date:t.date,progress:t.progress}); } });
-    let stuckText = '';
-    Object.entries(stuckMap).forEach(([title,r])=>{ if(r.length>1) stuckText+=`\n- 「${title}」在 ${r.map(x=>x.date+'('+x.progress+'%)').join(', ')} 出现`; });
-    if (!stuckText) stuckText='\n本周无反复迁移的任务';
+      const stuckMap = {};
+      tasks.forEach(t => { if ((t.progress??0)<100 && (t.progress??0)>0) { const k=t.title; if(!stuckMap[k])stuckMap[k]=[]; stuckMap[k].push({date:t.date,progress:t.progress}); } });
+      let stuckText = '';
+      Object.entries(stuckMap).forEach(([title,r])=>{ if(r.length>1) stuckText+=`\n- 「${title}」在 ${r.map(x=>x.date+'('+x.progress+'%)').join(', ')} 出现`; });
+      if (!stuckText) stuckText='\n本周无反复迁移的任务';
 
-    showProgress('正在连接 AI...', 30);
-    const systemPrompt = '你是工作数据分析师。请根据提供的任务数据生成一份完整的HTML分析报告。报告必须包含以下两个板块：\n\n## 板块1：效率趋势\n- 以表格展示本周每天的任务数量和完成数量\n- 指出效率最高的日期和最低的日期\n- 分析可能的原因\n\n## 板块2：卡点任务分析\n- 列出进度停滞、反复出现的任务\n- 分析可能的阻塞原因\n- 给出改进建议\n\n要求：使用微软雅黑字体，白色背景卡片布局，标题使用#4CAF50绿色，代码块用浅灰背景。只输出完整HTML，不要解释。';
+      showProgress('正在连接 AI...', 30);
+      const systemPrompt = '你是工作数据分析师。请根据提供的任务数据生成一份完整的HTML分析报告。报告必须包含以下两个板块：\n\n## 板块1：效率趋势\n- 以表格展示本周每天的任务数量和完成数量\n- 指出效率最高的日期和最低的日期\n- 分析可能的原因\n\n## 板块2：卡点任务分析\n- 列出进度停滞、反复出现的任务\n- 分析可能的阻塞原因\n- 给出改进建议\n\n要求：使用微软雅黑字体，白色背景卡片布局，标题使用#4CAF50绿色，代码块用浅灰背景。只输出完整HTML，不要解释。';
 
-    const userContent = `本周（${getCurrentWeek().start} ~ ${getCurrentWeek().end}）任务数据：\n${perDay}\n\n任务总数：${tasks.length}项\n\n卡点任务：${stuckText}`;
+      const userContent = `本周（${getCurrentWeek().start} ~ ${getCurrentWeek().end}）任务数据：\n${perDay}\n\n任务总数：${tasks.length}项\n\n卡点任务：${stuckText}`;
 
-    const r = await window.api.llmGenerate({ systemPrompt, userContent, opts: { temperature: 0.5, maxTokens: 4096 } });
+      const r = await window.api.llmGenerate({ systemPrompt, userContent, opts: { temperature: 0.5, maxTokens: 4096 } });
 
-    if (r.ok) {
-      updateLLMStatus(true);
-      showProgress('正在保存...', 90);
-      const filePath = await window.api.exportAnalysis(extractHTML(r.text));
-      const bar = showProgress('完成', 100);
-      if (bar) bar._selfHideTimer = setTimeout(hideProgress, 1500);
-      showToast('已保存至 ' + filePath, 'ok');
-      await summaryMgr.refresh();
-    } else {
-      updateLLMStatus(false);
-      hideProgress();
-      showToast('分析失败: ' + (r.error||'无响应'), 'err');
-    }
+      if (r.ok) {
+        updateLLMStatus(true);
+        showProgress('正在保存...', 90);
+        const filePath = await window.api.exportAnalysis(extractHTML(r.text));
+        const bar = showProgress('完成', 100);
+        if (bar) bar._selfHideTimer = setTimeout(hideProgress, 1500);
+        showToast('已保存至 ' + filePath, 'ok');
+        await summaryMgr.refresh();
+      } else {
+        updateLLMStatus(false);
+        hideProgress();
+        console.error('[analysis] LLM error:', r.error);
+        showToast('分析失败: ' + (r.error||'无响应'), 'err');
+      }
     } catch (e) {
       hideProgress();
+      console.error('[analysis] Exception:', e && e.message, e && e.stack);
       showToast('分析导出失败: ' + (e && e.message || '未知错误'), 'err');
-    }
     } finally {
       _isExporting = false;
     }
