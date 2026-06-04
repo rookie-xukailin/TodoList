@@ -294,6 +294,9 @@ class Store {
       apiKey: this.data.settings?.apiKey || '',
       dailyTemplate: this.data.settings?.dailyTemplate || '',
       weeklyTemplate: this.data.settings?.weeklyTemplate || '',
+      dailyPrompt: this.data.settings?.dailyPrompt || '',
+      weeklyPrompt: this.data.settings?.weeklyPrompt || '',
+      analysisPrompt: this.data.settings?.analysisPrompt || '',
     };
   }
 
@@ -303,6 +306,9 @@ class Store {
     if (fields.apiKey !== undefined) this.data.settings.apiKey = fields.apiKey;
     if (fields.dailyTemplate !== undefined) this.data.settings.dailyTemplate = fields.dailyTemplate;
     if (fields.weeklyTemplate !== undefined) this.data.settings.weeklyTemplate = fields.weeklyTemplate;
+    if (fields.dailyPrompt !== undefined) this.data.settings.dailyPrompt = fields.dailyPrompt;
+    if (fields.weeklyPrompt !== undefined) this.data.settings.weeklyPrompt = fields.weeklyPrompt;
+    if (fields.analysisPrompt !== undefined) this.data.settings.analysisPrompt = fields.analysisPrompt;
     this._save();
     return this.getLLMSettings();
   }

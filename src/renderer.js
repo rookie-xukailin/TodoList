@@ -452,6 +452,9 @@ async function init() {
     ].join('\n');
     document.getElementById('llmDailyTemplate').value = llmSettings.dailyTemplate || defaultDaily;
     document.getElementById('llmWeeklyTemplate').value = llmSettings.weeklyTemplate || defaultWeekly;
+    document.getElementById('llmDailyPrompt').value = llmSettings.dailyPrompt || '';
+    document.getElementById('llmWeeklyPrompt').value = llmSettings.weeklyPrompt || '';
+    document.getElementById('llmAnalysisPrompt').value = llmSettings.analysisPrompt || '';
   });
   document.getElementById('llmSettingsClose').addEventListener('click', () => { llmModal.style.display = 'none'; });
   document.getElementById('llmSettingsModal').querySelector('.llm-settings-overlay').addEventListener('click', () => { llmModal.style.display = 'none'; });
@@ -462,6 +465,9 @@ async function init() {
       apiKey: document.getElementById('llmApiKey').value,
       dailyTemplate: document.getElementById('llmDailyTemplate').value,
       weeklyTemplate: document.getElementById('llmWeeklyTemplate').value,
+      dailyPrompt: document.getElementById('llmDailyPrompt').value,
+      weeklyPrompt: document.getElementById('llmWeeklyPrompt').value,
+      analysisPrompt: document.getElementById('llmAnalysisPrompt').value,
     });
     llmModal.style.display = 'none';
     showToast('设置已保存', 'ok');
@@ -672,7 +678,7 @@ async function init() {
       if (unfinished.length > 0) {
         extraContext = '【昨日未完成任务（用于跨日关联分析）】\n' + buildTaskText(unfinished, ys);
       }
-      const dailyPrompt = [
+      const dailyPrompt = llmSettings.dailyPrompt || [
         '你是一名资深技术项目经理，正在为技术团队负责人撰写每日工作进展汇报。',
         '读者期望看到：结构清晰、逻辑严密、用词精准专业的汇报，而非简单罗列。',
         '',
@@ -726,7 +732,7 @@ async function init() {
 
     if (hasLLM() && llmSettings.weeklyTemplate) {
       showProgress('正在收集数据...', 10);
-      const weeklyPrompt = [
+      const weeklyPrompt = llmSettings.weeklyPrompt || [
         '你是一名资深技术项目经理，正在为技术团队负责人撰写本周工作总结。',
         '',
         '【关键约束：严禁编造】你只能使用下方提供的任务数据来撰写周报。',
@@ -791,7 +797,7 @@ async function init() {
       if (!stuckText) stuckText='\n本周无反复迁移的任务';
 
       showProgress('正在连接 AI...', 30);
-      const systemPrompt = [
+      const systemPrompt = llmSettings.analysisPrompt || [
         '你是一名技术团队效能分析师，负责对团队本周的工作数据进行分析并输出报告。',
         '',
         '【关键约束：严禁编造】你只能使用下方提供的数据，禁止凭空编造任务、事故、评审等任何信息。',

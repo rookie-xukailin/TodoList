@@ -80,6 +80,12 @@
         <textarea id="llmDailyTemplate" rows="5" placeholder="## 今日工作进展&#10;{{tasks}}&#10;&#10;## 风险与问题&#10;{{issues}}&#10;&#10;## 明日计划&#10;待定"></textarea>
         <label>周报模板 <span class="llm-hint">占位符: {{weekRange}} {{tasks}} {{stats}}</span></label>
         <textarea id="llmWeeklyTemplate" rows="6" placeholder="## 本周工作总结 ({{weekRange}})&#10;&#10;### 完成情况&#10;{{tasks}}&#10;&#10;### 数据分析&#10;{{stats}}&#10;&#10;### 下周计划&#10;待定"></textarea>
+        <label>日报提示词 <span class="llm-hint">空=使用默认 | 支持 {{date}} {{tasks}} 等变量</span></label>
+        <textarea id="llmDailyPrompt" rows="4" placeholder="空=使用系统默认的日报生成提示词"></textarea>
+        <label>周报提示词</label>
+        <textarea id="llmWeeklyPrompt" rows="4" placeholder="空=使用系统默认的周报生成提示词"></textarea>
+        <label>分析提示词</label>
+        <textarea id="llmAnalysisPrompt" rows="4" placeholder="空=使用系统默认的分析报告提示词"></textarea>
       </div>
       <div class="llm-settings-footer">
         <button id="llmTestBtn" class="llm-btn test">测试连接</button>

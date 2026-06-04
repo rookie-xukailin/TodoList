@@ -1169,7 +1169,7 @@ body.has-bg .bg-btn {
   padding: 14px 20px; font-size: 15px; font-weight: 600;
   border-bottom: 1px solid var(--border);
 }
-.llm-settings-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; }
+.llm-settings-body { padding: 16px 20px; display: flex; flex-direction: column; gap: 8px; max-height: 70vh; overflow-y: auto; }
 .llm-settings-body label { font-size: 12px; font-weight: 600; color: var(--text-secondary); }
 .llm-settings-body input, .llm-settings-body textarea {
   padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px;
