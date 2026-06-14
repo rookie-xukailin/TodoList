@@ -24,7 +24,7 @@ async function init() {
   const historyList = document.getElementById('historyList');
   const toggleHistoryBtn = document.getElementById('toggleHistoryBtn');
 
-  const today = todayLocalStr();
+  let today = todayLocalStr();
   let _isExporting = false; // Export mutex: prevent concurrent progress-bar races
 
   // Format date display
@@ -83,21 +83,16 @@ async function init() {
   }
 
   function setEditable(editable) {
-    if (editable) {
-      addTaskArea.style.display = 'flex';
-    } else {
-      addTaskArea.style.display = 'none';
-    }
+    // 始终显示添加区域，因为新任务始终添加到今天
+    addTaskArea.style.display = 'flex';
   }
 
   // Init components
   const calendar = new Calendar(calendarEl, async (dateStr) => {
     formatDateHeader(dateStr);
-    const category = getDateCategory(dateStr);
-    const editable = category === 'current';
     const emptyMsg = getEmptyMessage(dateStr);
-    await taskManager.load(dateStr, editable, emptyMsg);
-    setEditable(editable);
+    await taskManager.load(dateStr, true, emptyMsg);
+    setEditable(true);
   });
 
   const taskManager = new TaskManager(taskListEl, statsBar, async () => {
@@ -137,10 +132,14 @@ async function init() {
     const title = taskInput.value.trim();
     if (!title) return;
     const priority = prioritySelect.value;
-    await window.api.addTask({ date: calendar.selectedDate, title, priority });
+    const today = todayLocalStr();
+    await window.api.addTask({ date: today, title, priority });
     taskInput.value = '';
-    await taskManager.load(calendar.selectedDate, true, getEmptyMessage(calendar.selectedDate));
+    if (calendar.selectedDate === today) {
+      await taskManager.load(today, true, getEmptyMessage(today));
+    }
     await refreshCalendarData();
+    showToast('已添加到今日计划', 'ok');
   }
 
   addBtn.addEventListener('click', addTask);
@@ -339,16 +338,42 @@ async function init() {
   // Migrate yesterday's unfinished tasks
   await window.api.migrateTasks();
 
+  // 当前选中日期已过去时，切到新的今天；返回是否真的切换了。
+  async function _switchToTodayIfStale(newToday) {
+    if (calendar.selectedDate < newToday) {
+      today = newToday;
+      calendar.today = newToday;
+      formatDateHeader(today);
+      calendar.selectDate(today); // 触发 onDateSelect → load + setEditable
+      return true;
+    }
+    return false;
+  }
+
   // When the main-process scheduler migrates tasks (e.g. at 8:00 while the
   // app has been left open), refresh today's view so the user sees them.
+  // 主进程现在即使 count=0 也发事件（用于通知"日期已跨天"）。
   let _unsubscribeMigrated = null;
+  let _unsubscribeWindowShown = null;
   if (window.api.onTasksMigrated) {
     _unsubscribeMigrated = window.api.onTasksMigrated(async (payload) => {
-      if (!payload || !payload.count) return;
+      if (!payload) return;
       const t = payload.today || todayLocalStr();
-      await taskManager.load(t, true, getEmptyMessage(t));
+      const switched = await _switchToTodayIfStale(t);
+      if (!switched && calendar.selectedDate === t) {
+        // 已经在今天视图，但迁移可能加了任务，reload 一下
+        await taskManager.load(t, true, getEmptyMessage(t));
+      }
       await refreshCalendarData();
-      showToast(`已自动迁移 ${payload.count} 项未完成任务`, 'ok');
+      if (payload.count > 0) showToast(`已自动迁移 ${payload.count} 项未完成任务`, 'ok');
+    });
+  }
+
+  // 窗口从托盘恢复显示时（关闭按钮只是 hide），检查日期是否已跨天。
+  if (window.api.onWindowShown) {
+    _unsubscribeWindowShown = window.api.onWindowShown(async () => {
+      await _switchToTodayIfStale(todayLocalStr());
+      await refreshCalendarData();
     });
   }
 
@@ -360,6 +385,10 @@ async function init() {
     if (typeof _unsubscribeMigrated === 'function') {
       try { _unsubscribeMigrated(); } catch {}
       _unsubscribeMigrated = null;
+    }
+    if (typeof _unsubscribeWindowShown === 'function') {
+      try { _unsubscribeWindowShown(); } catch {}
+      _unsubscribeWindowShown = null;
     }
     // Detach document-level crop drag listeners.
     if (typeof _cropMoveHandler === 'function') {
