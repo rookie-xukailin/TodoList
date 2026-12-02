@@ -198,7 +198,7 @@ class TaskManager {
         <div class="edit-modal-title">编辑任务</div>
         <div class="edit-modal-body">
           <label class="edit-modal-label">任务名称</label>
-          <input class="edit-modal-input" value="${this._escape(oldTitle)}" maxlength="100" />
+          <textarea class="edit-modal-input" maxlength="100" rows="3">${this._escape(oldTitle)}</textarea>
           <label class="edit-modal-label">优先级</label>
           <select class="edit-modal-priority">
             <option value="P0">P0 - 最高</option>
@@ -226,7 +226,7 @@ class TaskManager {
 
     const save = async (e) => {
       if (e) e.stopPropagation();
-      const newTitle = input.value.trim();
+      const newTitle = input.value.replace(/\r?\n/g, ' ').trim();
       const newPriority = selectEl.value;
       if (!newTitle) { done(); this._editingId = null; return; }
       done();
