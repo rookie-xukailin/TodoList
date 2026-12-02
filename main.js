@@ -38,6 +38,7 @@ if (!gotSingleLock) {
       if (mainWindow.isMinimized()) mainWindow.restore();
       mainWindow.show();
       mainWindow.focus();
+      _notifyMainWindowShown();
     }
   });
 }
@@ -116,6 +117,7 @@ function setupTray() {
         if (mainWindow && !mainWindow.isDestroyed()) {
           mainWindow.show();
           mainWindow.focus();
+          _notifyMainWindowShown();
         }
       },
     },
@@ -137,11 +139,22 @@ function setupTray() {
     if (mainWindow && !mainWindow.isDestroyed()) {
       mainWindow.show();
       mainWindow.focus();
+      _notifyMainWindowShown();
     }
   });
 }
 
 // ---- Main Window ----
+// Tell the renderer the main window became visible again, so it can check
+// whether the day has rolled over while the app was hidden in the tray.
+// (Closing the window only hides it; the renderer keeps its old date.)
+function _notifyMainWindowShown() {
+  if (mainWindow && !mainWindow.isDestroyed() &&
+      mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+    try { mainWindow.webContents.send('window:shown'); } catch {}
+  }
+}
+
 function createWindow() {
   mainWindow = new BrowserWindow({
     width: 1200,
@@ -159,6 +172,11 @@ function createWindow() {
   });
 
   mainWindow.loadFile(path.join(__dirname, 'src', 'index.html'));
+
+  // Covers every path that shows a hidden window (tray restore, activate,
+  // app:showMain). Explicit calls above cover show() on an already-visible
+  // window, where Electron does not emit 'show' again.
+  mainWindow.on('show', _notifyMainWindowShown);
 
   // 关闭按钮 → 隐藏到托盘（不退出）
   mainWindow.on('close', (event) => {
@@ -348,15 +366,16 @@ function _performMigration() {
     return 0;
   }
 
-  if (count > 0) {
-    // Notify main window (if alive) to refresh today's view
-    if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
-      try { mainWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
-    }
-    // Notify mini window (if alive) to refresh
-    if (miniWindow && !miniWindow.isDestroyed() && miniWindow.webContents && !miniWindow.webContents.isDestroyed()) {
-      try { miniWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
-    }
+  // Always notify once per day, even when count is 0. The renderer relies on
+  // this event to learn the date has rolled over (a long-lived window may
+  // still be showing yesterday's page); it only shows the migration toast
+  // when count > 0.
+  if (mainWindow && !mainWindow.isDestroyed() && mainWindow.webContents && !mainWindow.webContents.isDestroyed()) {
+    try { mainWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
+  }
+  // Notify mini window (if alive) to refresh
+  if (miniWindow && !miniWindow.isDestroyed() && miniWindow.webContents && !miniWindow.webContents.isDestroyed()) {
+    try { miniWindow.webContents.send('tasks:migrated', { count, today }); } catch {}
   }
   return count;
 }
@@ -507,6 +526,7 @@ ipcMain.handle('app:showMain', () => {
     mainWindow.show();
     mainWindow.focus();
     mainWindow.restore();
+    _notifyMainWindowShown();
   }
 });
 
@@ -682,6 +702,7 @@ app.on('activate', () => {
   if (mainWindow && !mainWindow.isDestroyed()) {
     mainWindow.show();
     mainWindow.focus();
+    _notifyMainWindowShown();
   } else if (BrowserWindow.getAllWindows().length === 0) {
     // macOS: re-create the main window if it was closed
     createWindow();

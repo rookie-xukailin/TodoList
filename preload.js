@@ -51,6 +51,7 @@ contextBridge.exposeInMainWorld('api', {
   updateTask: (id, fields) => ipcRenderer.invoke('tasks:update', id, fields),
   migrateTasks: () => ipcRenderer.invoke('tasks:migrate'),
   onTasksMigrated: _makeOn('tasks:migrated', 'tasksMigrated'),
+  onWindowShown: _makeOn('window:shown', 'windowShown'),
   exportToday: (tasks, llmHtml) => ipcRenderer.invoke('export:today', JSON.stringify(tasks), llmHtml || null),
   exportWeek: (tasks, llmHtml) => ipcRenderer.invoke('export:week', JSON.stringify(tasks), llmHtml || null),
   exportAnalysis: (html) => ipcRenderer.invoke('export:analysis', html),

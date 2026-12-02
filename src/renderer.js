@@ -339,7 +339,10 @@ async function init() {
   await window.api.migrateTasks();
 
   // 当前选中日期已过去时，切到新的今天；返回是否真的切换了。
+  // _lastSeenToday 记录最近一次观察到的"今天"，供兜底轮询检测跨天。
+  let _lastSeenToday = today;
   async function _switchToTodayIfStale(newToday) {
+    _lastSeenToday = newToday;
     if (calendar.selectedDate < newToday) {
       today = newToday;
       calendar.today = newToday;
@@ -377,6 +380,25 @@ async function init() {
     });
   }
 
+  // 兜底：窗口可能连续开着/藏在托盘数天，且当天没有任务需要迁移时主进程
+  // 不会发迁移事件。渲染进程自己定期检查日期是否变化，变化后切到今天。
+  async function _checkDayRollover() {
+    const nowToday = todayLocalStr();
+    if (nowToday === _lastSeenToday) return;
+    await _switchToTodayIfStale(nowToday);
+    await refreshCalendarData();
+  }
+  const _dayRolloverTimer = setInterval(() => {
+    _checkDayRollover().catch((e) => console.error('Day rollover check failed:', e));
+  }, 60 * 1000);
+  // 窗口重新可见时立即检查（例如笔记本睡眠超过一天后唤醒）。
+  const _onVisibilityChange = () => {
+    if (document.visibilityState === 'visible') {
+      _checkDayRollover().catch((e) => console.error('Day rollover check failed:', e));
+    }
+  };
+  document.addEventListener('visibilitychange', _onVisibilityChange);
+
   // ---- Cleanup on unload: release IPC listener wrapper ----
   let _cleaningUp = false;
   function _cleanupRenderer() {
@@ -390,6 +412,11 @@ async function init() {
       try { _unsubscribeWindowShown(); } catch {}
       _unsubscribeWindowShown = null;
     }
+    // Stop the fallback date-rollover polling.
+    if (_dayRolloverTimer) {
+      try { clearInterval(_dayRolloverTimer); } catch {}
+    }
+    try { document.removeEventListener('visibilitychange', _onVisibilityChange); } catch {}
     // Detach document-level crop drag listeners.
     if (typeof _cropMoveHandler === 'function') {
       try { document.removeEventListener('mousemove', _cropMoveHandler); } catch {}
